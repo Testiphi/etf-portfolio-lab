@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-OUT = ROOT / "assets" / "v02"
+OUT = ROOT / "assets" / "v03"
 OUT.mkdir(exist_ok=True, parents=True)
 PREFIX = "/etf-portfolio-lab/"
 
@@ -99,6 +99,37 @@ def run(browser, url):
         warm.append(page.evaluate("performance.now()"))
     result["reload_ready"] = stats(warm)
     snap("editor")
+    click("#research > summary")
+    solve_times = []
+    for _ in range(12):
+        t = time.perf_counter()
+        click("#solve")
+        page.wait_for_selector("#researchOutput:not([hidden])")
+        solve_times.append((time.perf_counter() - t) * 1000)
+    result["research_click_to_visible"] = stats(solve_times)
+    assert page.locator("#history tbody tr").count() == 47
+    page.select_option("#strategy", "parity")
+    assert "33.33%" in page.inner_text("#weights")
+    for w in (320, 375, 390, 768, 1024, 1366, 1440):
+        width(w)
+        if w in (390, 1440):
+            page.locator("#research").screenshot(path=OUT / f"research-{w}.png")
+    page.fill("#max", "25")
+    assert page.is_hidden("#researchOutput")
+    click("#solve")
+    page.wait_for_function("()=>notice.textContent.includes('不可行')")
+    page.fill("#max", "70")
+    page.select_option("#step", "0")
+    click("#solve")
+    page.wait_for_selector("#researchOutput:not([hidden])")
+    assert page.locator("#history tbody tr").count() == 1
+    click("#apply")
+    wait()
+    assert page.locator("#stats tbody tr").count() == 3
+    assert "最小方差" in page.inner_text("#stats")
+    assert "100%" in page.inner_text("#balance")
+    click("#defaults")
+    wait()
     # Test a real copy from the existing report.
     page.goto(url + "index.html")
     page.wait_for_selector('[data-lab-drawn="1"]')
@@ -116,11 +147,11 @@ def run(browser, url):
     click("#matches button")
     page.fill("#name", "private-check")
     page.locator("#name").press("Tab")
-    first = page.locator("input[type=number]").first
+    first = page.locator("#holdings input[type=number]").first
     first.fill("72.25")
     first.press("Tab")
     wait()
-    assert page.locator("input[type=number]").last.input_value() == "27.75"
+    assert page.locator("#holdings input[type=number]").last.input_value() == "27.75"
     result["create_seconds"] = round(time.monotonic() - start, 2)
     click("[data-op=lock]")
     click("#equal")
@@ -243,7 +274,7 @@ def run(browser, url):
       s.dispatchEvent(new Event('change',{bubbles:true}));
     }""")
     wait()
-    assert page.locator("input[type=number]").first.input_value() == "19"
+    assert page.locator("#holdings input[type=number]").first.input_value() == "19"
     assert page.locator("#periods .active").inner_text() == "全部"
     assert page.evaluate("labTimings.samples.at(-1).count") == 3
     assert (
@@ -261,7 +292,7 @@ def run(browser, url):
     page.mouse.move(box["x"] + box["width"] - 12, box["y"] + 10, steps=70)
     page.mouse.up()
     wait()
-    assert float(page.locator("input[type=number]").first.input_value()) > 75
+    assert float(page.locator("#holdings input[type=number]").first.input_value()) > 75
     result["drag_long_ms"] = page.evaluate("longs.splice(0)")
     result["after"] = memory()
     # A late response for a previous interval must not win a race.
@@ -274,10 +305,13 @@ def run(browser, url):
     wait()
     assert page.evaluate("labTimings.samples.at(-1).days") < 31
     assert page.locator("#periods .active").inner_text() == "1个月"
-    assert page.locator("canvas").count() == 2
+    assert page.locator("canvas").count() == 4
     page.goto((DOCS / "lab.html").as_uri())
     wait()
     assert page.evaluate("labTimings.mode") == "主线程"
+    click("#research > summary")
+    click("#solve")
+    page.wait_for_selector("#researchOutput:not([hidden])")
     page.goto((DOCS / "index.html").as_uri())
     page.wait_for_selector('[data-lab-drawn="1"]')
     # Touch events on a small layout, including an offline-worker fallback.

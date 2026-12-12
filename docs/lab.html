@@ -24,6 +24,7 @@
 <main class="container">
 <link rel="stylesheet" href="assets/studio.css">
 <script id="meta" type="application/json">{"first": "2012-01-04", "last": "2026-09-30", "schema": 2, "version": "20261006T185727", "funds": {"159915": ["创业板ETF易方达", "宽基"], "510300": ["沪深300ETF华泰柏瑞", "宽基"], "159920": ["恒生ETF华夏", "跨境"], "510500": ["中证500ETF南方", "宽基"], "511010": ["国债ETF国泰", "债券"], "513100": ["纳指ETF国泰", "跨境"], "518880": ["黄金ETF华安", "商品（黄金）"], "513500": ["标普500ETF博时", "跨境"], "512100": ["中证1000ETF南方", "宽基"], "511260": ["十年国债ETF国泰", "债券"], "515180": ["红利ETF易方达", "宽基"], "588000": ["科创50ETF华夏", "宽基"], "561300": ["沪深300增强ETF国泰", "宽基"], "159678": ["500增强ETF博时", "宽基"]}, "indices": {"i000300": "沪深300", "i000905": "中证500", "i399006": "创业板指", "i000016": "上证50", "i000012": "上证国债指数", "i000852": "中证1000"}, "rf": 0.012197, "presets": [{"key": "three_asset", "name": "股债金三分法", "weights": {"510300": 0.5, "511010": 0.3, "518880": 0.2}}, {"key": "broad_plus_industry", "name": "宽基打底 + 行业卫星", "weights": {"510300": 0.6, "510500": 0.2, "159915": 0.2}}, {"key": "cross_border", "name": "加入跨境资产", "weights": {"510300": 0.5, "513100": 0.3, "159920": 0.2}}, {"key": "tech_quant", "name": "科技、增强与全球化", "weights": {"588000": 0.3, "561300": 0.25, "513500": 0.25, "511010": 0.2}}]}</script>
+<link rel="stylesheet" href="assets/opt.css">
 <div id="studio">
   <div class="toolbar">
     <div class="switch"><button id="single">自定义组合</button><button id="compare">组合对比</button></div>
@@ -59,6 +60,40 @@
         <label>再平衡<select id="policy"><option value="daily">每日</option><option value="never">买入持有</option></select></label>
       </div>
       <p id="coverage"></p>
+      <details id="research">
+<summary>组合优化与样本外验证 <small>研究工具</small></summary>
+<p id="universe"></p>
+<div class="settings">
+<label>单项下限 %<input type="number" id="min" value="0" min="0" max="100" step=".01"></label>
+<label>单项上限 %<input type="number" id="max" value="100" min="0" max="100" step=".01"></label>
+<label>向对角收缩 %<input type="number" id="shrink" value="10" min="0" max="100"></label>
+<label>年无风险利率 %<input type="number" id="rate" value="0" min="0" max="20" step=".01"></label>
+<label>训练收益日数<input type="number" id="train" value="252" min="60" max="2520"></label>
+<label>滚动间隔<select id="step"><option value="0">固定持有</option><option value="21">21 日</option><option value="63" selected>63 日</option><option value="126">126 日</option><option value="252">252 日</option></select></label>
+<label>单边成本 bp<input type="number" id="bps" value="5" min="0" max="100" step=".1"></label>
+<button class="active" id="solve">运行优化</button>
+</div>
+<p id="notice" role="status"></p>
+<section id="researchOutput" hidden>
+<h2>首期训练 · 有效前沿</h2>
+<p id="trange"></p>
+<div class="optplot"><canvas id="frontier" aria-label="横轴年化风险，纵轴算术年化收益"></canvas><div id="models"></div></div>
+<div class="line"><h2>首期目标权重</h2><select id="strategy" aria-label="选择方案"></select></div>
+<div id="weights"></div>
+<button id="apply">复制首期权重并对比</button>
+<small>复制后按工作台区间做静态回测，含训练期。</small>
+<h2>样本外 · 扣费后表现</h2>
+<p id="orange"></p>
+<canvas id="outcurve" aria-label="样本外净值"></canvas>
+<div id="scores"></div>
+<details><summary>各期训练窗口及调仓权重</summary><div id="history"></div></details>
+</section>
+<details><summary>约束与计算假设</summary>
+<p>包含编辑器内所有标的（含零权重）。锁定项保持原比例，上下限仅作用于未锁定项。原组合、等权与指数作为独立基线，不受优化约束。样本协方差按指定比例向对角矩阵收缩。算术均值和协方差按 252 日年化。夏普使用上方固定利率假设。</p>
+<p>训练截止日收盘确定权重，下一段日收益开始计入样本外。每次滚动按漂移后买卖绝对额合计计费，首次建仓和最终清仓免费。原组合与等权按相同间隔恢复目标。交易成本列为相对期初本金的累计费用，换手为累计双边成交比例。这里只做历史研究。</p>
+</details>
+</details>
+
       <div id="message" role="status">正在读取历史行情…</div>
       <div id="output" hidden>
         <div id="stats"></div>
@@ -80,12 +115,12 @@
   </div>
 </div>
 <script src="assets/engine.js"></script><script src="assets/portfolio.js"></script>
-<script src="assets/plots.js"></script><script src="assets/results.js"></script><script src="assets/studio.js"></script>
+<script src="assets/plots.js"></script><script src="assets/results.js"></script><script src="assets/optimizer.js"></script><script src="assets/walk.js"></script><script src="assets/research.js"></script><script src="assets/studio.js"></script>
 
 </main>
 <footer class="container">
   <p class="disclaimer">仅供研究与教学。历史表现不代表未来收益，不构成投资建议。</p>
-  <p class="meta">版本 0.2.0 · 数据版本 20261006T185727 · 生成于 2026-12-12 13:34</p>
+  <p class="meta">版本 0.3.0 · 数据版本 20261006T185727 · 生成于 2026-12-12 13:43</p>
 </footer>
 </body>
 </html>

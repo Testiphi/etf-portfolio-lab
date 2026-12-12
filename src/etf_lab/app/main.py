@@ -522,7 +522,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
         ui.dark_mode().enable()
         _user_header()
         ui.label("自定义组合实验室").classes("text-2xl font-bold")
-        ui.label("手动设置权重后点击计算。暂不支持自动优化。").classes("muted")
+        ui.label("手动设置权重后点击计算。自动优化见浏览器工作台。").classes("muted")
 
         con = repo.connect(_db_path(db_path), read_only=True)
         try:

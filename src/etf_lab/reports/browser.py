@@ -18,6 +18,10 @@ BENCHMARKS = {
 }
 ASSETS = (
     "engine.js",
+    "optimizer.js",
+    "walk.js",
+    "research.js",
+    "opt.css",
     "runner.js",
     "portfolio.js",
     "plots.js",
@@ -80,6 +84,9 @@ def export(con, out: Path, rf: float, version: str, page) -> None:
         "self.marketText=" + json.dumps(raw) + ";", encoding="utf8"
     )
     body = (assets / "studio.html").read_text(encoding="utf8")
+    body = body.replace(
+        "__RESEARCH__", (assets / "opt.html").read_text(encoding="utf8")
+    )
     body = body.replace(
         "__META__", json.dumps(meta, ensure_ascii=False).replace("<", r"\u003c")
     )

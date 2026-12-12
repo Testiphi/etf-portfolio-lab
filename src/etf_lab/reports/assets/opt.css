@@ -1,0 +1,82 @@
+#studio #research {
+  padding: 14px;
+  margin: 12px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--fg);
+}
+#research > summary {
+  font-weight: 600;
+  color: var(--accent);
+}
+#research summary small {
+  float: right;
+  font-weight: 400;
+}
+#research .settings {
+  align-items: end;
+}
+#research h2 {
+  margin: 18px 0 8px;
+}
+#research #notice:not(:empty) {
+  color: var(--gold);
+}
+#researchOutput > div,
+#history {
+  overflow: auto;
+}
+#research #strategy {
+  width: auto;
+}
+#studio #research canvas {
+  height: 230px;
+}
+#research .optplot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+#research #apply {
+  margin: 12px 6px 8px 0;
+  color: var(--accent);
+}
+#research #models {
+  overflow: auto;
+}
+#research td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+}
+#research .track {
+  background: var(--line);
+  display: block;
+  height: 4px;
+  width: 100%;
+  margin-top: 4px;
+}
+#research .track i {
+  display: block;
+  height: 100%;
+}
+@media (max-width: 1250px) {
+  #research .optplot {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 620px) {
+  #research .line {
+    flex-wrap: wrap;
+  }
+  #research > summary small {
+    display: none;
+  }
+  #studio #research {
+    padding: 10px;
+  }
+  #research .settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

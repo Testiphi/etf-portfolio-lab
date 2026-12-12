@@ -1,0 +1,33 @@
+<details id="research">
+<summary>组合优化与样本外验证 <small>研究工具</small></summary>
+<p id="universe"></p>
+<div class="settings">
+<label>单项下限 %<input type="number" id="min" value="0" min="0" max="100" step=".01"></label>
+<label>单项上限 %<input type="number" id="max" value="100" min="0" max="100" step=".01"></label>
+<label>向对角收缩 %<input type="number" id="shrink" value="10" min="0" max="100"></label>
+<label>年无风险利率 %<input type="number" id="rate" value="0" min="0" max="20" step=".01"></label>
+<label>训练收益日数<input type="number" id="train" value="252" min="60" max="2520"></label>
+<label>滚动间隔<select id="step"><option value="0">固定持有</option><option value="21">21 日</option><option value="63" selected>63 日</option><option value="126">126 日</option><option value="252">252 日</option></select></label>
+<label>单边成本 bp<input type="number" id="bps" value="5" min="0" max="100" step=".1"></label>
+<button class="active" id="solve">运行优化</button>
+</div>
+<p id="notice" role="status"></p>
+<section id="researchOutput" hidden>
+<h2>首期训练 · 有效前沿</h2>
+<p id="trange"></p>
+<div class="optplot"><canvas id="frontier" aria-label="横轴年化风险，纵轴算术年化收益"></canvas><div id="models"></div></div>
+<div class="line"><h2>首期目标权重</h2><select id="strategy" aria-label="选择方案"></select></div>
+<div id="weights"></div>
+<button id="apply">复制首期权重并对比</button>
+<small>复制后按工作台区间做静态回测，含训练期。</small>
+<h2>样本外 · 扣费后表现</h2>
+<p id="orange"></p>
+<canvas id="outcurve" aria-label="样本外净值"></canvas>
+<div id="scores"></div>
+<details><summary>各期训练窗口及调仓权重</summary><div id="history"></div></details>
+</section>
+<details><summary>约束与计算假设</summary>
+<p>包含编辑器内所有标的（含零权重）。锁定项保持原比例，上下限仅作用于未锁定项。原组合、等权与指数作为独立基线，不受优化约束。样本协方差按指定比例向对角矩阵收缩。算术均值和协方差按 252 日年化。夏普使用上方固定利率假设。</p>
+<p>训练截止日收盘确定权重，下一段日收益开始计入样本外。每次滚动按漂移后买卖绝对额合计计费，首次建仓和最终清仓免费。原组合与等权按相同间隔恢复目标。交易成本列为相对期初本金的累计费用，换手为累计双边成交比例。这里只做历史研究。</p>
+</details>
+</details>

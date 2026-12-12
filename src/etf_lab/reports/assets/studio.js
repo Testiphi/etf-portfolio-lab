@@ -481,6 +481,7 @@
         const a = $('start').value,
           b = $('end').value;
         if (!a || !b || a > b || a.length !== 10 || b.length !== 10) {
+          invalidate();
           generation++;
           pending = false;
           clearTimeout(timer);
@@ -537,6 +538,8 @@
     return d.toISOString().slice(0, 10);
   }
   function schedule(delay = 0) {
+    invalidate();
+    researchCallback = null;
     $('quick').textContent = '';
     generation++;
     clearTimeout(timer);
@@ -666,6 +669,42 @@
     };
     document.head.append(script);
   }
+  let researchId = 0,
+    researchCallback;
+  const invalidate = setupResearch({
+    $,
+    esc,
+    m,
+    active,
+    state: () => state,
+    run(research, done) {
+      if (!ready) return done({ error: '日线尚未就绪，请稍后重试。' });
+      const id = ++researchId;
+      if (worker) {
+        researchCallback = done;
+        worker.postMessage({ id, research });
+      } else {
+        setTimeout(() => {
+          if (id !== researchId) return;
+          try {
+            done(walk(db, research.rows, research.query, research.options));
+          } catch (e) {
+            done({ error: e.message });
+          }
+        }, 0);
+      }
+    },
+    apply(p) {
+      if (state.list.length >= 16) return report('组合已满，请先删除一项。');
+      change(() => {
+        const base = state.active;
+        state.active = state.list.push(p) - 1;
+        state.selected = [base, state.active];
+        state.compare = true;
+        $('research').open = false;
+      });
+    },
+  });
   let watchdog;
   window.addEventListener('pagehide', finish);
   load();
@@ -678,7 +717,12 @@
     else {
       worker = new Worker('assets/runner.js');
       watchdog = setTimeout(fallback, 12000);
-      worker.onmessage = (e) => (e.data.ready ? init(e.data) : receive(e.data));
+      worker.onmessage = ({ data }) => {
+        if (data.research) {
+          if (data.id === researchId) researchCallback?.(data.research);
+        } else if (data.ready) init(data);
+        else receive(data);
+      };
       worker.onerror = (e) => {
         e.preventDefault();
         fallback();
