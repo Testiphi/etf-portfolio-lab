@@ -91,6 +91,8 @@ function createResults({ $, m, esc, bp, fmt, timing }) {
             i +
             '" class="' +
             (mask[i] ? '' : 'off') +
+            '" title="点击显示或隐藏这条曲线" aria-pressed="' +
+            mask[i] +
             '">● ' +
             esc(r.name) +
             '</button><button data-focus="' +

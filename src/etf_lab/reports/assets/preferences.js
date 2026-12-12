@@ -57,7 +57,7 @@ function setupPreferences({ $, key, m, shared }) {
   try {
     restore(optionIds, JSON.parse(localStorage.getItem(defaults)));
   } catch {}
-  if (!shared)
+  if (!shared())
     try {
       restore(localIds, JSON.parse(sessionStorage.getItem(filters)));
     } catch {}
@@ -74,7 +74,7 @@ function setupPreferences({ $, key, m, shared }) {
     };
   for (const id of localIds)
     $(id).addEventListener('input', () => {
-      if (shared) return;
+      if (shared()) return;
       try {
         sessionStorage.setItem(filters, JSON.stringify(collect(localIds)));
       } catch {}

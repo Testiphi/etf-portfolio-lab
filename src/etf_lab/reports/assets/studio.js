@@ -112,7 +112,10 @@
       };
       return;
     }
-    storage.write(state, (msg) => ($('saved').textContent = msg));
+    storage.write(state, (msg) => {
+      $('saved').textContent = msg;
+      $('reloadLocal').disabled = msg !== '已保存到本机';
+    });
   }
   function remember(old) {
     if (old === snapshot()) return;
@@ -1012,7 +1015,7 @@
   const copiedPreset = location.hash.startsWith('#copy=');
   load();
   wire();
-  const resetPreferences = setupPreferences({ $, key, m, shared });
+  const resetPreferences = setupPreferences({ $, key, m, shared: () => shared });
   const validTool = (id) => (buttons.some((b) => b.dataset.tool === id) ? id : 'charts');
   let previous;
   try {

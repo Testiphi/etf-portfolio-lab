@@ -68,6 +68,14 @@ function setupEvents({ $, m, esc, fmt }) {
       .map((e) => ({
         ...e,
         ...Events.classify(e.title),
+        category:
+          e.kind === '热榜'
+            ? '热榜'
+            : e.platform.includes('基金')
+              ? '基金公告'
+              : e.platform === '美联储'
+                ? '宏观公告'
+                : '市场公告',
         match: Events.related(e, active.rows, m.funds),
         score: Events.score(e, q),
         impact: Events.event(result, e.date, index, n),
@@ -77,7 +85,7 @@ function setupEvents({ $, m, esc, fmt }) {
           e.score &&
           (!$('matched').checked || e.match.length) &&
           (!$('tone').value || e.tone === $('tone').value) &&
-          (!$('kind').value || e.kind === $('kind').value) &&
+          (!$('kind').value || e.kind === $('kind').value || e.category === $('kind').value) &&
           (!$('covered').checked || e.impact),
       )
       .sort(
@@ -99,7 +107,7 @@ function setupEvents({ $, m, esc, fmt }) {
         .slice(0, limit)
         .map((e) => {
           const p = e.impact;
-          const date = e.date + (e.seen ? ' ' + e.seen + ' 首见' : ' 公告');
+          const date = e.date + ' ' + e.category + (e.seen ? ' ' + e.seen + ' 首见' : '');
           const related = e.match.length
             ? (e.symbols?.length ? '跟踪标的 ' : '主题相关 ') +
               e.match.map((r) => r.key).join('、') +
