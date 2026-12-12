@@ -34,6 +34,7 @@ ASSETS = (
     "workspace.js",
     "preferences.js",
     "plots.js",
+    "print.js",
     "results.js",
     "studio.js",
     "studio.css",

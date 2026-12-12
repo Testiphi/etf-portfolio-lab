@@ -1154,3 +1154,72 @@
     min-height: 38px;
   }
 }
+
+#printReport {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  body:has(#printReport) {
+    background: white !important;
+    margin: 0;
+    padding: 0;
+  }
+  body:has(#printReport) > :not(#printReport) {
+    display: none !important;
+  }
+  #printReport {
+    display: block;
+    color: #172436;
+    font:
+      10pt/1.45 system-ui,
+      sans-serif;
+  }
+  #printReport h1 {
+    font-size: 17pt;
+    margin: 0;
+  }
+  #printReport h2 {
+    font-size: 11pt;
+    margin: 10pt 0 3pt;
+    break-after: avoid;
+  }
+  #printReport p {
+    margin: 5pt 0;
+    color: #374557;
+  }
+  #printReport table {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+  #printReport :is(th, td) {
+    text-align: right;
+    background: white;
+    color: #172436;
+    border: 0;
+    border-bottom: 1px solid #becbd2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 4pt;
+  }
+  #printReport :is(th, td):first-child {
+    text-align: left;
+  }
+  #printReport tr {
+    break-inside: avoid;
+  }
+  #printReport span {
+    color: inherit !important;
+  }
+  #printReport > svg {
+    display: block;
+    width: 100%;
+    break-inside: avoid;
+    font-size: 12px;
+  }
+}

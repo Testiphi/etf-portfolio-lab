@@ -23,6 +23,7 @@ JS = (
     "workspace",
     "preferences",
     "plots",
+    "print",
     "results",
     "optimizer",
     "walk",
