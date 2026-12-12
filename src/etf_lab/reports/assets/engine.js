@@ -86,13 +86,7 @@
     };
   }
 
-  function compute({ dates, series }, { portfolios, benchmark, start, end, policy, rf }) {
-    if (!['daily', 'never'].includes(policy) || !Number.isFinite(rf) || rf <= -1)
-      throw Error('回测参数有误');
-    if (!portfolios.length || portfolios.length > 4) throw Error('请选择 1 至 4 个组合');
-    const groups = portfolios.map(normalize);
-    const symbols = [...new Set(groups.flat().map((x) => x[0]))];
-    const keys = benchmark ? [...symbols, benchmark] : symbols;
+  function align({dates,series},keys,start,end) {
     if (keys.some((k) => !series[k])) throw Error('找不到对应日线');
     const valid = [];
     for (let i = 0; i < dates.length; i++) if (keys.every((k) => series[k][i] > 0)) valid.push(i);
@@ -102,6 +96,36 @@
     if (ix.length < 2) return { range, error: '共同价格不足两个交易日，请扩大区间' };
     const days = ix.map((i) => dates[i]);
     const cols = Object.fromEntries(keys.map((k) => [k, Float64Array.from(ix, (i) => series[k][i])]));
+    return {range,days,cols};
+  }
+
+  function matrix(db, keys, start, end) {
+    const {days,cols,error}=align(db,keys,start,end);
+    if(error)throw Error(error);
+    const returns=keys.map(key=>cols[key].subarray(1).map((p,i)=>p/cols[key][i]-1));
+    return {days,returns};
+  }
+
+  function estimate(returns,from,to,shrink=0) {
+    if(!(from>=0 && to-from>=2 && shrink>=0 && shrink<=1) ||
+       returns.some(col=>col.length<to)) throw Error('训练区间或收缩系数无效');
+    const stats=returns.map(col=>moments(col.subarray(from,to)));
+    const mean=stats.map(a=>a.mean*252);
+    const cov=stats.map((a,i)=>stats.map((b,j)=>
+      a.dev.reduce((s,x,t)=>s+x*b.dev[t],0)*252/(to-from-1)*(i===j?1:1-shrink)));
+    return {mean,cov};
+  }
+
+  function compute({ dates, series }, { portfolios, benchmark, start, end, policy, rf }) {
+    if (!['daily', 'never'].includes(policy) || !Number.isFinite(rf) || rf <= -1)
+      throw Error('回测参数有误');
+    if (!portfolios.length || portfolios.length > 4) throw Error('请选择 1 至 4 个组合');
+    const groups = portfolios.map(normalize);
+    const symbols = [...new Set(groups.flat().map((x) => x[0]))];
+    const keys = benchmark ? [...symbols, benchmark] : symbols;
+    const aligned = align({dates,series},keys,start,end);
+    if(aligned.error) return aligned;
+    const {days,range,cols} = aligned;
     const rows = groups.map((g) => simulate(cols, g, days, rf, policy));
     if (benchmark) {
       const ref = simulate(cols, [[benchmark, 1]], days, rf, 'never');
@@ -111,5 +135,5 @@
     const corr = correlation(rows.map(({ nav }) => nav.subarray(1).map((x, i) => x / nav[i] - 1)));
     return { days, range, rows, corr };
   }
-  root.Engine = { prepare, normalize, compute, correlation };
+  root.Engine = { align, matrix, estimate, prepare, normalize, compute, correlation };
 })(typeof self === 'undefined' ? module.exports : self);
