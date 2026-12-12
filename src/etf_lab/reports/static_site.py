@@ -1150,6 +1150,7 @@ PAGE = Template(
 $plotly
 </head>
 <body>
+<a class="skip" href="#main" tabindex="0">跳到主要内容</a>
 <header class="site-header"><div class="container">
   <a class="brand" href="$rootindex">
     <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#53debf"/>
@@ -1163,7 +1164,7 @@ $plotly
     <a class="repo" href="https://github.com/Testiphi/etf-portfolio-lab">GitHub ↗</a>
   </nav>
 </div></header>
-<main class="container">
+<main class="container" id="main" tabindex="-1">
 $body
 </main>
 <footer class="container">
