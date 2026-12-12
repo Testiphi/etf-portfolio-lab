@@ -67,6 +67,22 @@ def check(api, name, origin, capture):
         page.wait_for_function(
             """()=>{const c=document.querySelector('#curve');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)}"""
         )
+        page.click("#trial")
+        wait()
+        assert page.locator("#stats tbody tr").count() == 3
+        before = page.locator("#stats tbody tr").first.inner_text()
+        weight = page.locator("#holdings input[type=number]").first
+        weight.fill("45")
+        weight.press("Tab")
+        wait()
+        assert "百分点" in page.inner_text("#difference")
+        assert before == page.locator("#stats tbody tr").first.inner_text()
+        page.click("#defaults")
+        page.click("#cancelReset")
+        assert page.locator("#picker option").count() == 5
+        page.click("#defaults")
+        page.click("#acceptReset")
+        wait()
         page.click("#create")
         for k in ["510300", "518880"]:
             if k == "518880":
@@ -97,6 +113,32 @@ def check(api, name, origin, capture):
         page.goto((DOCS / "lab.html").as_uri())
         wait()
         assert page.evaluate("labTimings.mode") == "主线程"
+        from build_demo import OUT as DIST, build
+
+        build()
+        demo = (DIST / "ETF-Lab-Demo.html").resolve().as_uri()
+        requests = []
+        page.on("request", lambda r: requests.append(r.url))
+        page.goto(demo)
+        wait()
+        assert page.locator("#share").is_hidden()
+        assert "非真实行情" in page.inner_text("body")
+        for w in WIDTHS:
+            width(w, "demo")
+        if capture and name == "chromium":
+            page.screenshot(path=OUT / "demo.png", full_page=True)
+        page.click("#trial")
+        weight.fill("35")
+        weight.press("Tab")
+        wait()
+        assert "百分点" in page.inner_text("#difference")
+        page.click('[data-tool="research"]')
+        page.click("#solve")
+        page.wait_for_selector("#researchOutput:not([hidden])")
+        # Firefox may not emit a request for the local document itself.
+        assert page.url == demo
+        assert all(link == demo for link in requests), requests
+        assert page.evaluate("performance.getEntriesByType('resource').length") == 0
         assert not errors, errors
         print(
             json.dumps(

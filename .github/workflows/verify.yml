@@ -34,6 +34,7 @@ jobs:
       - run: python -m pytest
       - run: node --test tests/*.cjs
       - run: python scripts/release_check.py
+      - run: python scripts/build_demo.py
       - run: python -m pip wheel --no-deps --wheel-dir dist .
 
   browser:
