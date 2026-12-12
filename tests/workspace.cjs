@@ -59,3 +59,33 @@ test('JSON roundtrip recreates IDs and validates every holding before append', (
   assert.throws(read);
   assert.throws(() => W.identify({ list: [a, a] }));
 });
+
+test('optimization previews the active universe including zero weights independently of comparisons', () => {
+  const { Engine: E } = require('../src/etf_lab/reports/assets/engine.js');
+  const dates = ['2025-01-01', '2025-01-02', '2025-01-03', '2025-01-04', '2025-01-05'];
+  const db = E.prepare(
+    JSON.stringify({
+      schema: 2,
+      dates,
+      columns: {
+        A: [1, 2, 3, 4, 5],
+        B: [1, 1, null, 1, 1],
+        C: [null, null, 2, 2, 3],
+        X: [null, 1, 1, 1, 1],
+      },
+    }),
+  );
+  const q = {
+    portfolios: [{ A: 10000, B: 0 }, { C: 10000 }],
+    training: ['A', 'B'],
+    benchmark: 'X',
+    start: dates[0],
+    end: dates.at(-1),
+    policy: 'daily',
+    rf: 0,
+  };
+  const result = E.compute(db, q);
+  assert.equal(result.trainingDays, E.matrix(db, ['A', 'B', 'X'], q.start, q.end).days.length);
+  assert.notDeepEqual(result.days, E.matrix(db, ['A', 'B', 'X'], q.start, q.end).days);
+  assert.equal(E.compute(db, { ...q, portfolios: q.portfolios.slice(0, 1) }).days.length, 4);
+});

@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-OUT = ROOT / "assets" / "rc1"
+OUT = ROOT / "dist" / "rc2"
 OUT.mkdir(exist_ok=True, parents=True)
 PREFIX = "/etf-portfolio-lab/"
 

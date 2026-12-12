@@ -8,6 +8,7 @@ import os
 import threading
 
 from playwright.sync_api import sync_playwright
+from check_rc2 import verify_rc2
 from check_studio import DOCS, PREFIX, Handler, OUT
 
 WIDTHS = [320, 375, 390, 768, 1024, 1366, 1440]
@@ -159,6 +160,7 @@ def check(api, name, origin, capture):
         assert page.url == demo
         assert all(link == demo for link in requests), requests
         assert page.evaluate("performance.getEntriesByType('resource').length") == 0
+        verify_rc2(browser, origin, name, OUT, capture)
         assert not errors, errors
         print(
             json.dumps(
