@@ -741,7 +741,9 @@
   const navDays = Object.values(m.nav_dates).sort();
   const navDate =
     navDays.length && navDays[0] !== navDays.at(-1)
-      ? navDays[0].slice(5) + ' 至 ' + navDays.at(-1).slice(5)
+      ? navDays[0].slice(0, 4) === navDays.at(-1).slice(0, 4)
+        ? navDays[0].slice(5) + ' 至 ' + navDays.at(-1).slice(5)
+        : navDays[0] + ' 至 ' + navDays.at(-1)
       : m.auxiliary.fund_nav;
   const dates = [
     ['ETF 行情', m.last],

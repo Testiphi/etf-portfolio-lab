@@ -153,6 +153,13 @@ def validate_bundle(staged: Path) -> None:
         for name in ("lab.html", "data/market.js", *("assets/" + a for a in browser.ASSETS)):
             if not (staged / name).is_file() or not (staged / name).stat().st_size:
                 raise RuntimeError(f"工作台缺少资源：{name}")
+    if "artifacts" in metadata:
+        if set(metadata["artifacts"]) != manifest.public_files(metadata["reports"]):
+            raise RuntimeError("静态资源摘要清单不完整")
+        for name,digest in metadata["artifacts"].items():
+            file = staged / name
+            if not file.is_file() or file.is_symlink() or not file.resolve().is_relative_to(staged.resolve()) or manifest.text_digest(file)!=digest:
+                raise RuntimeError(f"changed artifact: {name}")
     for result in metadata["reports"]:
         key = result["key"]
         for name in (f"{key}.html", f"data/{key}.figs.js"):

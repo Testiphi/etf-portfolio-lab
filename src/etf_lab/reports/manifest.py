@@ -25,7 +25,7 @@ def text_digest(path: Path) -> str:
 def source_digest(root: Path) -> str:
     """按相对路径与文本内容散列，忽略平台换行差异。"""
     digest = hashlib.sha256()
-    for path in sorted(root.rglob("*")):
+    for path in sorted(root.rglob("*"), key=lambda p: p.relative_to(root).as_posix()):
         if path.is_file() and path.suffix in {
             ".py",
             ".js",
@@ -37,6 +37,32 @@ def source_digest(root: Path) -> str:
             digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0")
             digest.update(path.read_text(encoding="utf-8").encode("utf-8") + b"\0")
     return digest.hexdigest()
+
+
+def public_files(reports):
+    """Do not enumerate unrelated files, even if the caller uses a shared directory."""
+    from etf_lab.reports.browser import ASSETS
+    import re
+
+    allowed = {
+        ".nojekyll",
+        "about.html",
+        "concepts.html",
+        "index.html",
+        "lab.html",
+        "data/market.js",
+        "data/preset_prices.json",
+        "assets/lab.js",
+        "assets/style.css",
+        "assets/plotly.min.js",
+    }
+    allowed.update("assets/" + name for name in ASSETS)
+    for row in reports:
+        key = row["key"]
+        if not re.fullmatch("[a-zA-Z0-9_-]+", key):
+            raise ValueError("invalid report key")
+        allowed.update((key + ".html", "data/" + key + ".figs.js"))
+    return allowed
 
 
 def write_manifest(
@@ -65,11 +91,15 @@ def write_manifest(
             dependencies[name] = version(name)
         except PackageNotFoundError:
             dependencies[name] = None
-    files = {
-        p.relative_to(out).as_posix(): text_digest(p)
-        for p in sorted(out.rglob("*"))
-        if p.is_file() and p.name != "build-manifest.json"
-    }
+    files = {}
+    for name in sorted(public_files(results)):
+        p = out / name
+        if (
+            p.is_file()
+            and not p.is_symlink()
+            and p.resolve().is_relative_to(out.resolve())
+        ):
+            files[name] = text_digest(p)
     payload = {
         "artifacts": files,
         "schema_version": 1,

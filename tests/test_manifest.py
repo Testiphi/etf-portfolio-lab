@@ -17,6 +17,8 @@ def test_source_digest_ignores_platform_newlines_but_tracks_resources(tmp_path):
 def test_manifest_records_effective_inputs_without_local_paths(tmp_path):
     db = tmp_path / "private-path.duckdb"
     db.write_bytes(b"test snapshot")
+    (tmp_path/"private-notes.html").write_text("do not publish")
+    (tmp_path/"private-name.json").write_text("{}")
     target = manifest.write_manifest(
         tmp_path, db_path=db, data_version="test",
         specs=[PortfolioSpec(key="one", name="test", question="why", weights={"AAA": 1.0})],

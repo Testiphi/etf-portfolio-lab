@@ -42,7 +42,10 @@ class Resources(HTMLParser):
 
 def check(root=ROOT):
     docs = root / "docs"
-    site_builder.validate_bundle(docs.resolve())
+    try:
+        site_builder.validate_bundle(docs.resolve())
+    except RuntimeError as exc:
+        raise ValueError(str(exc)) from exc
     metadata = json.loads((docs / "build-manifest.json").read_text("utf8"))
     require(
         tomllib.loads((root / "pyproject.toml").read_text("utf8"))["project"]["version"]
@@ -59,21 +62,7 @@ def check(root=ROOT):
         == manifest.file_digest(root / "requirements.lock"),
         "lock mismatch",
     )
-    expected = {
-        "index.html",
-        "lab.html",
-        "about.html",
-        "concepts.html",
-        ".nojekyll",
-        "assets/lab.js",
-        "assets/style.css",
-        "assets/plotly.min.js",
-        "data/market.js",
-        "data/preset_prices.json",
-    }
-    expected.update("assets/" + name for name in browser.ASSETS)
-    for preset in metadata["reports"]:
-        expected.update([preset["key"] + ".html", "data/" + preset["key"] + ".figs.js"])
+    expected = manifest.public_files(metadata["reports"])
     files = {p.relative_to(docs).as_posix() for p in docs.rglob("*") if p.is_file()}
     require(
         files == expected | {"build-manifest.json"},
