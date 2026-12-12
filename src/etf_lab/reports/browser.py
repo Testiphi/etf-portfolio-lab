@@ -68,7 +68,20 @@ def export(con, out: Path, rf: float, version: str, page) -> None:
             columns[key][positions[day]] = value
     if not days or any(set(p.weights) - funds.keys() for p in PRESETS):
         raise ValueError("缺少示例 ETF 日线或元数据")
+    health = []
+    for key in funds:
+        ix = [i for i, v in enumerate(columns[key]) if v is not None]
+        health.append(
+            [
+                key,
+                str(days[ix[0]]),
+                str(days[ix[-1]]),
+                len(ix),
+                len(days) - ix[0] - len(ix),
+            ]
+        )
     meta = dict(
+        health=health,
         first=str(days[0]),
         last=str(days[-1]),
         schema=2,

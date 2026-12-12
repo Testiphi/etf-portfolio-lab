@@ -707,6 +707,10 @@
   });
   let watchdog;
   window.addEventListener('pagehide', finish);
+  const age=Math.floor((Date.now()-Date.parse(m.last))/86400000);
+  $('freshness').textContent=m.last+(age>7?' · 超过七天未更新':' · 历史快照');
+  $('healthTable').innerHTML='<table><thead><tr><th>ETF</th><th>首日</th><th>末日</th><th>有效日</th><th>缺口</th></tr></thead><tbody>'+
+    m.health.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
   load();
   wire();
   render();

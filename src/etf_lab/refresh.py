@@ -1,0 +1,194 @@
+"""Opt-in local refresh. Keep the original warehouse and tracker immutable."""
+
+import argparse
+from contextlib import closing
+from datetime import date, timedelta
+import json, math, sqlite3, tempfile, time
+from pathlib import Path
+from etf_lab import universe
+from etf_lab.data import repo
+from etf_lab.etl import fetch
+from etf_lab.reports import site_builder
+
+
+def tracker(path, con):
+    # Tracker keys dates by collection day, so comparisons are diagnostics only.
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        rows = db.execute(
+            "SELECT category,code,date,net_value,source FROM nav_history ORDER BY date,category,code"
+        ).fetchall()
+    records = []
+    for kind, code, day, value, source in rows:
+        if kind not in ("fund", "index"):
+            continue
+        day = date.fromisoformat(day)
+        if kind == "index" and code.startswith(("sh", "sz")):
+            code = code[2:]
+        sql = (
+            "SELECT nav FROM fund_nav WHERE symbol=? AND date=?"
+            if kind == "fund"
+            else "SELECT close FROM index_price WHERE index_code=? AND date=?"
+        )
+        row = con.execute(sql, [code, day]).fetchone()
+        ref = row[0] if row else None
+        valid = lambda x: isinstance(x, (float, int)) and math.isfinite(x) and x > 0
+        diff = abs(value / ref - 1) if valid(ref) and valid(value) else None
+        records.append(
+            dict(
+                kind=kind,
+                code=code,
+                observed=str(day),
+                source=source,
+                value=value if valid(value) else None,
+                relative_gap=diff,
+                status="invalid"
+                if not valid(value)
+                else "unmatched"
+                if diff is None
+                else "review"
+                if diff > 0.01
+                else "close",
+            )
+        )
+    return records
+
+
+def check_tail(old, new):
+    if not old or not new:
+        raise ValueError("空行情")
+    common = old.keys() & new.keys()
+    if max(old) not in common or max(new) < max(old):
+        raise ValueError("缺少衔接交易日")
+    if any(not math.isfinite(x) or x <= 0 for x in new.values()):
+        raise ValueError("异常价格")
+    if any(not math.isclose(old[d], new[d], rel_tol=1e-9) for d in common):
+        raise ValueError("历史价格发生修订，禁止直接拼接")
+
+
+def refresh(src, target, loader=None):
+    if src.resolve() == target.resolve():
+        raise ValueError("输出不能覆盖原库")
+    base = target if target.exists() else src
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        stage = Path(tmp) / "candidate.duckdb"
+        with closing(repo.connect(base, read_only=True)) as source:
+            if Path(str(base) + ".wal").exists():
+                raise ValueError("存在未合并日志")
+            import shutil
+
+            shutil.copyfile(base, stage)
+            with closing(repo.connect(stage)) as con:
+                rows = []
+                for table, key, field, codes in [
+                    ("etf_price", "symbol", "close_adj", universe.ETF_PRESET),
+                    ("index_price", "index_code", "close", universe.INDEX_PRESET),
+                ]:
+                    for code in codes:
+                        sql = f"SELECT date,{field} FROM {table} WHERE {key}=? ORDER BY date DESC LIMIT 1"
+                        last = source.execute(sql, [code]).fetchone()
+                        if not last:
+                            continue
+                        rows.append((table, key, field, code, last[0]))
+                if not rows:
+                    raise ValueError("没有可更新标的")
+                start = min(r[-1] for r in rows) - timedelta(days=14)
+                if start < date.today() - timedelta(days=180):
+                    raise ValueError("增量窗口超过 180 日，请先核对数据")
+                if loader:
+                    loader(con, start)
+                else:
+                    reports = fetch.fetch_etf_prices(
+                        con, start=start
+                    ) + fetch.fetch_index_prices(con, start=start)
+                    if any(
+                        not r.ok
+                        or not r.start
+                        or date.fromisoformat(r.start)
+                        > next(
+                            (d for _, _, _, k, d in rows if k == r.key), date.today()
+                        )
+                        or (
+                            r.target == "etf_price"
+                            and (
+                                not (r.quality or {}).get("checked")
+                                or r.quality.get("warning")
+                            )
+                        )
+                        for r in reports
+                    ):
+                        raise ValueError("行情源缺失或未通过交叉校验")
+                # Restore original listing metadata after fetching only a tail.
+                ends = set()
+                for table, key, field, code, last in rows:
+                    sql = f"SELECT date,{field} FROM {table} WHERE {key}=? AND date>=?"
+                    old = dict(source.execute(sql, [code, start]).fetchall())
+                    new = dict(con.execute(sql, [code, start]).fetchall())
+                    check_tail(old, new)
+                    if max(new) > date.today():
+                        raise ValueError("未来日期")
+                    if table == "etf_price":
+                        ends.add(max(new))
+                        listing = source.execute(
+                            "SELECT list_date FROM etf_meta WHERE symbol=?", [code]
+                        ).fetchone()
+                        if listing:
+                            con.execute(
+                                "UPDATE etf_meta SET list_date=? WHERE symbol=?",
+                                [listing[0], code],
+                            )
+                if len(ends) != 1 or (date.today() - max(ends)).days > 7:
+                    raise ValueError("ETF 尾日不一致或已过期")
+        stage.replace(target)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tracker", type=Path)
+    parser.add_argument("--update", action="store_true")
+    parser.add_argument("--watch-hours", type=int, default=0)
+    parser.add_argument("--build", action="store_true")
+    args = parser.parse_args()
+    if args.watch_hours < 0:
+        parser.error("周期必须为正")
+    root = Path("data/monitor")
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / "market.duckdb"
+    while True:
+        try:
+            if args.update:
+                refresh(repo.DEFAULT_DB_PATH, target)
+            base = target if target.exists() else repo.DEFAULT_DB_PATH
+            with closing(repo.connect(base, read_only=True)) as con:
+                records = tracker(args.tracker, con) if args.tracker else []
+                report = dict(
+                    checked=str(date.today()),
+                    latest=str(
+                        con.execute("SELECT max(date) FROM etf_price").fetchone()[0]
+                    ),
+                    observations=records,
+                )
+            if args.build:
+                site_builder.build(root / "site", db_path=base)
+            (root / "status.json").write_text(
+                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8"
+            )
+            print(
+                "Local check:",
+                report["latest"],
+                len(records),
+                "tracker records",
+                flush=True,
+            )
+        except Exception as exc:
+            if not args.watch_hours:
+                raise
+            print("Refresh failed:", type(exc).__name__, flush=True)
+        if not args.watch_hours:
+            break
+        time.sleep(3600 * args.watch_hours)
+
+
+if __name__ == "__main__":
+    main()
