@@ -17,7 +17,7 @@ for(const file of ['assets/engine.js','assets/optimizer.js','assets/walk.js','da
 const db=ctx.Engine.prepare(ctx.marketText);
 const rows=['510300','511010','518880'].map((key,i)=>({key,w:[5000,3000,2000][i]}));
 const opts={min:0,max:10000,train:252,step:63,rate:0,bps:5,shrink:.1};
-const query={start:'2012-01-01',end:'2026-09-30',benchmark:'i000300'};
+const query={start:'2012-01-01',end:db.dates.at(-1),benchmark:'i000300'};
 function run(o){return ctx.walk(db,rows,query,{...opts,...o});}
 const result=run(),noCost=run({bps:0}),fixed=run({step:0}),bounded=run({min:500,max:7000});
 const idx=db.dates.indexOf(result.history[1].asOf);

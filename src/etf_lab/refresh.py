@@ -233,10 +233,25 @@ def refresh(src, target, loader=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tracker", type=Path)
-    parser.add_argument("--update", action="store_true")
+    parser.add_argument(
+        "--update", action="store_true", help="按最近完整交易日核验并追加"
+    )
+    parser.add_argument(
+        "--legacy", action="store_true", help="保留旧腾讯采集路径，仅供排查"
+    )
+    parser.add_argument(
+        "--through", type=date.fromisoformat, help="核对并追加至指定收盘日，缓存可续用"
+    )
+    parser.add_argument(
+        "--offline", action="store_true", help="仅使用指定收盘日的已缓存数据"
+    )
     parser.add_argument("--watch-hours", type=int, default=0)
     parser.add_argument("--build", action="store_true")
     args = parser.parse_args()
+    if args.offline and not args.through:
+        parser.error("--offline 需要 --through")
+    if sum(map(bool, [args.update, args.through, args.legacy])) > 1:
+        parser.error("--update、--through 和 --legacy 只能选一项")
     if args.watch_hours < 0:
         parser.error("周期必须为正")
     root = Path("data/monitor")
@@ -244,8 +259,18 @@ def main():
     target = root / "market.duckdb"
     while True:
         try:
-            if args.update:
-                repairs = refresh(repo.DEFAULT_DB_PATH, target)
+            if args.update or args.through or args.legacy:
+                if args.legacy:
+                    repairs = refresh(repo.DEFAULT_DB_PATH, target)
+                else:
+                    from etf_lab.etl.verified import update, latest_session
+
+                    repairs = update(
+                        repo.DEFAULT_DB_PATH,
+                        target,
+                        args.through or latest_session(),
+                        args.offline,
+                    )
                 if repairs:
                     with (root / "restatements.jsonl").open(
                         "a", encoding="utf8"
