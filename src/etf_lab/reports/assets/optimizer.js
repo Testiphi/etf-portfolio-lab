@@ -65,5 +65,22 @@ function frontier(model,box,rf,points=true){
  }
  return {minimum,sharpe,curve};
 }
-root.Optimizer={frontier,bounds,fill,qp,describe,dot,sum,mul};
+// Positive log-barrier risk budgeting, normalized only after convergence.
+function parity(model,box,rf){
+ const C=model.cov;
+ if(C.some((r,i)=>r[i]<=1e-18))return null;
+ const x=C.map((r,i)=>1/Math.sqrt(r[i]));
+ for(let iter=0;iter<2000;iter++){
+   for(let i=0;i<x.length;i++){
+     const b=dot(C[i],x)-C[i][i]*x[i];
+     x[i]=(Math.hypot(b,2*Math.sqrt(C[i][i]))-b)/(2*C[i][i]);
+   }
+   const total=sum(x),p=describe(model,x.map(v=>v/total),rf);
+   if(p.vol>1e-10&&p.rc.every(v=>Math.abs(v-1/x.length)<1e-9)){
+     return p.w.every((v,i)=>v>=box.lo[i]-1e-10&&v<=box.hi[i]+1e-10)?p:null;
+   }
+ }
+ return null;
+}
+root.Optimizer={parity,frontier,bounds,fill,qp,describe,dot,sum,mul};
 })(typeof self==='undefined'?module.exports:self);

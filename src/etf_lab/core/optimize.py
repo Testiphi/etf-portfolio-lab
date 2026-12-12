@@ -28,6 +28,8 @@ def solve(mean, cov, lower, upper, method="minimum", rf=0.0, target=None):
             return var
         if method=="sharpe":
             return -(w@mean-rf)/np.sqrt(max(var,1e-20))
+        if method=="parity":
+            return np.sum((w*(cov@w)/max(var,1e-20)-1/len(w))**2)
         raise ValueError("Unknown objective")
 
     if method=="sharpe":
@@ -40,4 +42,6 @@ def solve(mean, cov, lower, upper, method="minimum", rf=0.0, target=None):
                     constraints=constraints, options={"ftol":1e-13,"maxiter":1000})
     if not result.success:
         raise ValueError(result.message)
+    if method=="parity" and result.fun>1e-10:
+        raise ValueError("No equal risk solution")
     return result.x
