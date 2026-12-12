@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-OUT = ROOT / "assets" / "v07"
+OUT = ROOT / "assets" / "v08"
 OUT.mkdir(exist_ok=True, parents=True)
 PREFIX = "/etf-portfolio-lab/"
 
@@ -67,7 +67,10 @@ def run(browser, url):
     def width(w):
         page.set_viewport_size(dict(width=w, height=920 if w < 1000 else 1020))
         page.wait_for_timeout(70)
-        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (w,page.evaluate("document.documentElement.scrollWidth"))
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
+            w,
+            page.evaluate("document.documentElement.scrollWidth"),
+        )
 
     def memory():
         cdp.send("HeapProfiler.collectGarbage")
@@ -99,12 +102,16 @@ def run(browser, url):
         warm.append(page.evaluate("performance.now()"))
     result["reload_ready"] = stats(warm)
     snap("editor")
+    click("#health > summary")
+    assert page.locator("#healthTable tbody tr").count() == 14
+    page.locator("#health").screenshot(path=OUT / "audit.png")
+    click("#health > summary")
     for name, selector in (
         ("events", "#events"),
         ("risk", "#riskLab"),
         ("chain", "#chainLab"),
     ):
-        click(selector + " > summary")
+        click(f'[data-tool="{selector[1:]}"]')
         for w in (320, 375, 390, 768, 1024, 1366, 1440):
             width(w)
             if w in (390, 1440):
@@ -117,15 +124,21 @@ def run(browser, url):
             assert page.locator("#chainRows tbody tr").count() == 1
         if name == "events":
             assert page.locator("#stories article").count()
+            click("#showMore")
+            assert page.locator("#stories article").count() == 12
+            page.select_option("#kind", "公告")
+            page.fill("#eventSearch", "515180")
+            assert page.locator("#stories article").count() == 1
+            assert "0.061" in page.inner_text("#stories")
             page.fill("#eventSearch", "货币政策")
             assert page.locator("#stories article").count()
         if name == "risk":
             assert page.locator("#penetration tbody tr").count() == 10
             page.fill("#s-gold", "10")
             assert "10.00%" in page.inner_text("#shockResult")
-        click(selector + " > summary")
+        click('[data-tool="charts"]')
     page.evaluate("window.scrollTo(0,0)")
-    click("#research > summary")
+    click('[data-tool="research"]')
     solve_times = []
     for _ in range(12):
         t = time.perf_counter()
@@ -133,7 +146,16 @@ def run(browser, url):
         page.wait_for_selector("#researchOutput:not([hidden])")
         solve_times.append((time.perf_counter() - t) * 1000)
     result["research_click_to_visible"] = stats(solve_times)
-    assert page.locator("#history tbody tr").count() == 47
+    assert (
+        page.locator("#history tbody tr").count()
+        == (
+            int(page.inner_text("#coverage").split("·")[2].strip().split()[0])
+            - 1
+            - 252
+            + 62
+        )
+        // 63
+    )
     page.select_option("#strategy", "parity")
     assert "33.33%" in page.inner_text("#weights")
     for w in (320, 375, 390, 768, 1024, 1366, 1440):
@@ -335,7 +357,7 @@ def run(browser, url):
     page.goto((DOCS / "lab.html").as_uri())
     wait()
     assert page.evaluate("labTimings.mode") == "主线程"
-    click("#research > summary")
+    click('[data-tool="research"]')
     click("#solve")
     page.wait_for_selector("#researchOutput:not([hidden])")
     page.goto((DOCS / "index.html").as_uri())

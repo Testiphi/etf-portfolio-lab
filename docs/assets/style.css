@@ -183,7 +183,7 @@ footer.container { gap:10px; flex-wrap:wrap; border-top:1px solid var(--line); p
 }
 
 .news-list { list-style:none; padding:0 }
-.news-list a { display:grid; align-items:baseline; gap:16px; grid-template-columns:50px 80px 80px 1fr auto; color:var(--fg); padding:12px 0 }
+.news-list a { display:grid; align-items:baseline; gap:16px; grid-template-columns:93px 80px 80px 1fr auto; color:var(--fg); padding:12px 0 }
 .news-list li+li { border-top:1px solid var(--line) }
 .news-list a:hover,.news-list b { color:var(--accent) }
 .news-list time,.news-list small,.news-list em { color:var(--muted); font-style:normal }

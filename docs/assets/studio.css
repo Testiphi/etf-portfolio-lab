@@ -529,16 +529,23 @@
 @media (max-width: 1120px) {
   #studio.comparing #stats::before,
   #studio.comparing .lower > div:last-child h2::after {
-    content: "左右滑动查看更多";
+    content: '左右滑动查看更多';
     display: block;
     color: var(--muted);
     font-size: 12px;
     font-weight: normal;
   }
-  #studio.comparing #stats { display: block; }
-  #studio.comparing .lower > div:last-child h2::after { display: inline; margin-left: 10px; }
+  #studio.comparing #stats {
+    display: block;
+  }
+  #studio.comparing .lower > div:last-child h2::after {
+    display: inline;
+    margin-left: 10px;
+  }
 }
-#studio #allocation { overflow-x: auto; }
+#studio #allocation {
+  overflow-x: auto;
+}
 #studio #allocation :is(th, td):first-child {
   position: sticky;
   left: 0;
@@ -546,25 +553,286 @@
   min-width: 90px;
 }
 
-#stories article{border-bottom:1px solid var(--line);padding:12px 0} #stories a{font-size:16px} #stories p{margin:3px 0} #events summary{color:var(--fg)}
+#stories article {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+#stories a {
+  font-size: 16px;
+}
+#stories p {
+  margin: 3px 0;
+}
+#events summary {
+  color: var(--fg);
+}
 
-#riskLab summary{color:var(--fg)}
-#riskBody h2{color:var(--fg);margin:14px 0 7px}
-.scrollTable{overflow:auto}
-#riskLab[open]{padding:16px;background:var(--panel);border-radius:12px;margin:10px 0}
+#riskLab summary {
+  color: var(--fg);
+}
+#riskBody h2 {
+  color: var(--fg);
+  margin: 14px 0 7px;
+}
+.scrollTable {
+  overflow: auto;
+}
+#riskLab[open] {
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 12px;
+  margin: 10px 0;
+}
 
-#studio #chainLab{background:var(--panel);padding:14px;border-radius:12px;margin:12px 0}
-#chainLab summary,#chainLab h2{color:var(--fg)}
-#chainLab h2{margin:16px 0 8px}
-#chainRows{max-height:370px}
-#chainRows thead{position:sticky;top:0;z-index:2}
-#chainLab table :is(th,td){padding:8px 6px;font-size:12px;white-space:nowrap}
-#chainLab table :is(th,td):first-child{position:sticky;left:0;background:var(--panel);color:var(--fg)}
-#chainLab table td{color:var(--fg)}
+#studio #chainLab {
+  background: var(--panel);
+  padding: 14px;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+#chainLab summary,
+#chainLab h2 {
+  color: var(--fg);
+}
+#chainLab h2 {
+  margin: 16px 0 8px;
+}
+#chainRows {
+  max-height: 370px;
+}
+#chainRows thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+#chainLab table :is(th, td) {
+  padding: 8px 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#chainLab table :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  color: var(--fg);
+}
+#chainLab table td {
+  color: var(--fg);
+}
 
-#studio #health,#studio #events,#studio #riskLab,#studio #chainLab {overflow-wrap:anywhere;min-width:0;max-width:100%}
-#studio .scrollTable {max-width:100%;overflow-x:auto}
-#studio #matched {width:auto}
-#studio #events label:has(#matched){align-self:center}
-#studio #chainLab .settings {grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(min-width:1150px){#studio #chainLab .settings{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#studio #health,
+#studio #events,
+#studio #riskLab,
+#studio #chainLab {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+#studio .scrollTable {
+  max-width: 100%;
+  overflow-x: auto;
+}
+#studio #matched {
+  width: auto;
+}
+#studio #events label:has(#matched) {
+  align-self: center;
+}
+#studio #chainLab .settings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 1150px) {
+  #studio #chainLab .settings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Workspace navigation and dated research */
+#studio #health {
+  margin: -6px 0 20px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: #101a27;
+  border-radius: 10px;
+}
+#health > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #bdccde;
+  padding: 11px 16px;
+  font-size: 13px;
+}
+#health > summary::before {
+  content: '';
+  background: var(--accent);
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+}
+#health .qualityLink {
+  margin-left: auto;
+  color: var(--accent);
+  white-space: nowrap;
+}
+#health[open] .qualityLink {
+  color: var(--fg);
+}
+#dataDates {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin: 8px 16px 16px;
+}
+#dataDates b {
+  display: block;
+}
+#healthTable,
+#health p {
+  margin: 10px 16px;
+}
+#tools {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 15px;
+}
+#studio #tools button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  padding: 10px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+#studio #tools button:hover {
+  background: #13212c;
+  color: var(--fg);
+}
+#studio #tools [aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+  background: linear-gradient(0deg, #193337, transparent);
+}
+#tools small {
+  background: #20313e;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+#studio #output > details {
+  border-radius: 14px;
+  background: var(--panel);
+  padding: 18px;
+  border: var(--edge);
+  margin-bottom: 15px;
+}
+#studio #output > details > summary {
+  color: var(--fg);
+  font-size: 17px;
+  font-weight: 600;
+  pointer-events: none;
+  cursor: default;
+  margin-bottom: 12px;
+}
+#studio #output > details > summary small {
+  font-weight: 400;
+}
+#studio #events .eventOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 13px 0;
+}
+#studio #events input[type='checkbox'] {
+  width: auto;
+}
+#studio #eventSummary {
+  color: var(--accent);
+  padding: 8px 12px;
+  background: #172d34;
+  border-radius: 7px;
+}
+#studio #stories article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 15px 2px;
+}
+#studio #stories a {
+  display: block;
+  font-weight: 600;
+  margin: 6px 0;
+  color: var(--fg);
+}
+#studio #stories a:hover {
+  color: var(--accent);
+}
+#studio .impact {
+  text-align: right;
+  min-width: 92px;
+}
+#studio .impact b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.45;
+}
+#studio #showMore {
+  margin: 16px 0 4px;
+}
+#studio #stats {
+  margin-bottom: 6px;
+}
+@media (max-width: 900px) {
+  #dataDates {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #studio #health {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 620px) {
+  #studio #tools button {
+    font-size: 12px;
+    padding: 11px 0;
+  }
+  #studio #tools small {
+    display: none;
+  }
+  #studio #output > details {
+    padding: 12px;
+  }
+  #studio #health > summary {
+    align-items: flex-start;
+    padding: 9px 10px;
+    gap: 7px;
+    font-size: 12px;
+  }
+  #health > summary::before {
+    margin-top: 6px;
+  }
+  #dataDates {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #studio #stories article {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  #studio .impact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    flex-wrap: wrap;
+  }
+  #studio #stories a {
+    font-size: 15px;
+  }
+  #studio .impact b {
+    font-size: 16px;
+  }
+}

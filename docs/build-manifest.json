@@ -1,18 +1,21 @@
 {
   "schema_version": 1,
   "browser_schema": 2,
-  "market_sha256": "098a6c548f71c4e4bb81e15fe7dc8f8615dd68d5e32540919108d0f19eebe7bc",
+  "market_sha256": "efd0a41d4b3dcc8d29cd6d023d1ba7fedbefb21e47d849a34ec7937c5f483c96",
   "news_snapshot": {
     "date": "2025-12-26",
     "items": 4,
+    "public_events": 18,
+    "latest_announcement": "2026-12-09",
     "source": "https://github.com/Testiphi/TrendRadar/blob/5f164d47a9ed2a98fed6eb304021441218305411/output/news/2025-12-26.db",
-    "sha256": null
+    "sha256": null,
+    "archives": {}
   },
-  "generated_at_utc": "2026-12-12T05:08:57.011993+00:00",
-  "code_version": "0.7.0",
-  "source_sha256": "2f3416f027c37e722ee150d0275552726a9d1966da025ac151b80475bfb7cb6b",
-  "data_version": "20261006T185727",
-  "database_sha256": "b78470020c2029aa8fdc15f2f9a84ab42d6a8c0a0384b5d9dd4071b06545d0fa",
+  "generated_at_utc": "2026-12-12T05:27:48.699215+00:00",
+  "code_version": "0.8.0",
+  "source_sha256": "bef48d8c897e55931ec88008ab442b55c056b574e0b2265f837b6ad1ea0a91fa",
+  "data_version": "20261212T142106768984-ad3b597c",
+  "database_sha256": "7b16ba08d1e060f1ac81d5a970e4ba155c47d228e45e4b5e058ac4a5915f1d4e",
   "requirements_lock_sha256": "d43e99263eca7616146d77eefeb3cd99f93ea1ca3b76efb6bdb42d81ae0cc3d9",
   "python": "3.12.13",
   "platform": "Windows",
@@ -109,8 +112,8 @@
     {
       "key": "three_asset",
       "start": "2013-07-29",
-      "end": "2026-09-30",
-      "n_obs": 3205,
+      "end": "2026-12-11",
+      "n_obs": 3252,
       "rf_annual": 0.012197,
       "rf_source": "curve",
       "monte_carlo": {
@@ -123,14 +126,14 @@
       },
       "hedge": {
         "spot": 1.0,
-        "sigma": 0.126223,
+        "sigma": 0.128593,
         "r": 0.012197,
         "tenor_years": 1.0,
         "strike": 0.95,
         "strike_ratio": 0.95,
         "target_ratio": 0.5,
         "cost_bps": 15.0,
-        "notional_units": 1.750341,
+        "notional_units": 1.733625,
         "n_paths": 2000,
         "seed": 20260101
       }
@@ -138,8 +141,8 @@
     {
       "key": "broad_plus_industry",
       "start": "2013-03-15",
-      "end": "2026-09-30",
-      "n_obs": 3290,
+      "end": "2026-12-11",
+      "n_obs": 3337,
       "rf_annual": 0.012197,
       "rf_source": "curve",
       "monte_carlo": {
@@ -152,14 +155,14 @@
       },
       "hedge": {
         "spot": 1.0,
-        "sigma": 0.216547,
+        "sigma": 0.232079,
         "r": 0.012197,
         "tenor_years": 1.0,
         "strike": 0.95,
         "strike_ratio": 0.95,
         "target_ratio": 0.5,
         "cost_bps": 15.0,
-        "notional_units": 1.453328,
+        "notional_units": 1.435083,
         "n_paths": 2000,
         "seed": 20260101
       }
@@ -167,8 +170,8 @@
     {
       "key": "cross_border",
       "start": "2013-05-15",
-      "end": "2026-09-30",
-      "n_obs": 3254,
+      "end": "2026-12-11",
+      "n_obs": 3301,
       "rf_annual": 0.012197,
       "rf_source": "curve",
       "monte_carlo": {
@@ -181,14 +184,14 @@
       },
       "hedge": {
         "spot": 1.0,
-        "sigma": 0.166466,
+        "sigma": 0.168631,
         "r": 0.012197,
         "tenor_years": 1.0,
         "strike": 0.95,
         "strike_ratio": 0.95,
         "target_ratio": 0.5,
         "cost_bps": 15.0,
-        "notional_units": 1.557163,
+        "notional_units": 1.550561,
         "n_paths": 2000,
         "seed": 20260101
       }
@@ -196,8 +199,8 @@
     {
       "key": "tech_quant",
       "start": "2021-12-10",
-      "end": "2026-09-30",
-      "n_obs": 1165,
+      "end": "2026-12-11",
+      "n_obs": 1212,
       "rf_annual": 0.012197,
       "rf_source": "curve",
       "monte_carlo": {
@@ -210,14 +213,14 @@
       },
       "hedge": {
         "spot": 1.0,
-        "sigma": 0.187451,
+        "sigma": 0.207676,
         "r": 0.012197,
         "tenor_years": 1.0,
         "strike": 0.95,
         "strike_ratio": 0.95,
         "target_ratio": 0.5,
         "cost_bps": 15.0,
-        "notional_units": 1.502788,
+        "notional_units": 1.465993,
         "n_paths": 2000,
         "seed": 20260101
       }

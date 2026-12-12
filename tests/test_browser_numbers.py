@@ -59,6 +59,16 @@ def test_browser_parity():
                     rf=0.012197,
                 )
             )
+    jobs.append(
+        dict(
+            policy="daily",
+            start="2026-09-01",
+            end=data["dates"][-1],
+            portfolios=[{"515180": 1}, {"511260": 1, "518880": 1}],
+            benchmark="i000300",
+            rf=0.012197,
+        )
+    )
     results = json.loads(
         subprocess.check_output(
             ["node", "-e", JS],

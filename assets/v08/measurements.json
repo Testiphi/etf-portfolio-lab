@@ -1,0 +1,107 @@
+{
+  "browser": "158.0.8127.18",
+  "static_ready": [
+    207.2,
+    816.5
+  ],
+  "studio_ready": [
+    98.1,
+    123.9
+  ],
+  "parse": [
+    8.55,
+    11.6
+  ],
+  "reload_ready": [
+    99.7,
+    135.6
+  ],
+  "research_click_to_visible": [
+    99.46,
+    137.75
+  ],
+  "create_seconds": 0.23,
+  "before": {
+    "documents": 2,
+    "nodes": 1709,
+    "jsEventListeners": 102,
+    "heap": 2522196
+  },
+  "single": {
+    "compute": [
+      1.7,
+      2.9
+    ],
+    "render": [
+      1.5,
+      2.3
+    ],
+    "chart": [
+      1.2,
+      2
+    ],
+    "transfer": [
+      0.4,
+      0.6
+    ],
+    "days": [
+      3252.0,
+      3252
+    ],
+    "count": [
+      1.0,
+      1
+    ],
+    "immediate": [
+      0.3,
+      0.5
+    ],
+    "frame": [
+      16.5,
+      17.9
+    ]
+  },
+  "four": {
+    "compute": [
+      3.15,
+      4.7
+    ],
+    "render": [
+      3.15,
+      4.4
+    ],
+    "chart": [
+      2.6,
+      3.9
+    ],
+    "transfer": [
+      0.4,
+      1.7
+    ],
+    "days": [
+      1211.0,
+      1211
+    ],
+    "count": [
+      4.0,
+      4
+    ],
+    "immediate": [
+      0.45,
+      0.7
+    ],
+    "frame": [
+      19.4,
+      25.7
+    ]
+  },
+  "ordinary_long_ms": [],
+  "burst_long_ms": [],
+  "drag_long_ms": [],
+  "after": {
+    "documents": 2,
+    "nodes": 1727,
+    "jsEventListeners": 102,
+    "heap": 2831712
+  }
+}

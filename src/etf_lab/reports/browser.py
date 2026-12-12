@@ -7,6 +7,8 @@ import shutil
 from pathlib import Path
 
 from etf_lab import universe
+from etf_lab.content.announcements import public_events
+from etf_lab.data import audit
 from etf_lab.presets import PRESETS
 
 BENCHMARKS = {
@@ -84,12 +86,54 @@ def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
                 len(days) - ix[0] - len(ix),
             ]
         )
+    checks = audit.etf_checks(con)
+    events = [
+        dict(date=item.day or snapshot.date, kind="热榜", **asdict(item))
+        for item in snapshot.items
+    ]
+    events.extend(public_events())
+    events.sort(key=lambda e: (e["date"], e["seen"]), reverse=True)
+    revisions = []
+    if con.execute(
+        "select count(*) from information_schema.tables where table_name='fetch_audit'"
+    ).fetchone()[0]:
+        for (text,) in con.execute(
+            "SELECT DISTINCT report_json FROM fetch_audit WHERE target='etf_price' AND report_json LIKE '%restatement%'"
+        ).fetchall():
+            record = (json.loads(text).get("quality") or {}).get("restatement")
+            if record and record.get("symbol") in funds:
+                revisions.append(
+                    {
+                        k: record[k]
+                        for k in [
+                            "symbol",
+                            "dates",
+                            "cash",
+                            "checked_days",
+                            "raw_differences",
+                        ]
+                    }
+                )
     meta = dict(
+        revisions=sorted(revisions, key=lambda r: (r["symbol"], r["dates"])),
         health=health,
         chain=json.loads((assets / "chain.json").read_text(encoding="utf8")),
         types={k: universe.ETF_PRESET[k]["asset_class"] for k in funds},
         factors=json.loads((assets / "factors.json").read_text(encoding="utf8")),
-        events=[dict(date=snapshot.date, **asdict(item)) for item in snapshot.items],
+        events=events,
+        checks={
+            r["symbol"]: {
+                k: r[k] for k in ("status", "source", "first", "last", "overlap")
+            }
+            for r in checks
+            if r["symbol"] in funds
+        },
+        auxiliary={
+            table: str(
+                con.execute(f"SELECT max(date) FROM {table}").fetchone()[0] or "无数据"
+            )
+            for table in ("fx_rate", "bond_yield", "fund_nav")
+        },
         first=str(days[0]),
         last=str(days[-1]),
         schema=2,

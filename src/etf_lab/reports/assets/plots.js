@@ -40,7 +40,7 @@ const Charts = (() => {
     return scale;
   }
   function redraw() {
-    if (!model || el('output').hidden) return;
+    if (!model || el('output').hidden || el('charts').hidden) return;
     hideTip();
     const { days, rows } = model,
       { c, w, h } = surface('curve');

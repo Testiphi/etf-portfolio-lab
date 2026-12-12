@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 import pandas as pd
 
+from etf_lab.content.announcements import public_events
 from etf_lab.data import repo, trendradar
 from etf_lab.presets import PRESETS
 from etf_lab.reports import browser, manifest, news, static_site as site, theme
@@ -114,8 +115,10 @@ def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: floa
             out, db_path=Path(db_path) if db_path is not None else repo.DEFAULT_DB_PATH,
             data_version=data_version, specs=PRESETS, results=results, failures=failures,
             news_info={"date": snapshot.date, "items": len(snapshot.items),
+                       "public_events":len(public_events()),"latest_announcement":max(x["date"] for x in public_events()),
                        "source": "TrendRadar" if news_db else news.ARCHIVE,
-                       "sha256": manifest.file_digest(news_db) if news_db else None},
+                       "sha256": manifest.file_digest(news_db) if news_db and news_db.is_file() else None,
+                       "archives": {p.stem:manifest.file_digest(p) for p in trendradar.daily_files(news_db)} if news_db else {}},
         )
 
         return out

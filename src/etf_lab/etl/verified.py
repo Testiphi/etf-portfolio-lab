@@ -4,7 +4,11 @@ from contextlib import closing
 from datetime import date, timedelta
 from io import StringIO
 from pathlib import Path
-import json, hashlib, math, shutil, tempfile, time
+import hashlib
+import json
+import shutil
+import tempfile
+import time
 
 import numpy as np
 import pandas as pd
@@ -308,6 +312,13 @@ def apply(con, batch):
         tail = quote.loc[quote.index > last].copy()
         if not len(days) or not tail.index.equals(days):
             raise ValueError(f"{k} 新增交易日不一致")
+        # A complete close calendar alone does not guarantee valid OHLC bars.
+        for field in ("open", "high", "low"):
+            check_series(tail[field], k)
+        if (tail.low > tail[["open", "close"]].min(axis=1)).any() or (
+            tail.high < tail[["open", "close"]].max(axis=1)
+        ).any():
+            raise ValueError(f"{k} 最高或最低价与开收盘价冲突")
         q = match(quote.close, reference, days, k)
         if not reference.loc[reference.index > last].index.equals(days):
             raise ValueError(f"{k} 校验源日期不一致")

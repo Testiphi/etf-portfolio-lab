@@ -36,9 +36,9 @@
     timer,
     sent;
   const timing = (window.labTimings = { samples: [], started: performance.now() });
-  setupChain({$,m,fmt,esc});
-  const drawRisk=setupRisk({$,m,active:()=>active(),esc,fmt});
-  const showEvents = setupEvents({$,m,esc,fmt});
+  setupChain({ $, m, fmt, esc });
+  const drawRisk = setupRisk({ $, m, active: () => active(), esc, fmt });
+  const showEvents = setupEvents({ $, m, esc, fmt });
   const display = createResults({ $, m, esc, bp, fmt, timing });
   const active = () => state.list[state.active];
   const ids = () => (state.compare ? state.selected : [state.active]);
@@ -614,7 +614,7 @@
     });
     display(result, state, ids());
     drawRisk();
-    showEvents(result,active(),ids().indexOf(state.active));
+    showEvents(result, active(), ids().indexOf(state.active));
     const render = performance.now() - t;
     timing.samples.push({
       compute,
@@ -706,16 +706,66 @@
         state.active = state.list.push(p) - 1;
         state.selected = [base, state.active];
         state.compare = true;
-        $('research').open = false;
+        selectTool('charts');
       });
     },
   });
   let watchdog;
   window.addEventListener('pagehide', finish);
-  const age=Math.floor((Date.now()-Date.parse(m.last))/86400000);
-  $('freshness').textContent=m.last+(age>7?' · 超过七天未更新':' · 历史快照');
-  $('healthTable').innerHTML='<table><thead><tr><th>ETF</th><th>首日</th><th>末日</th><th>有效日</th><th>缺口</th></tr></thead><tbody>'+
-    m.health.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  const age = Math.floor((Date.now() - Date.parse(m.last)) / 86400000);
+  const checkRows = m.health.map(([code, ...values]) => {
+    const r = m.checks[code] || {};
+    const period = r.first ? r.first + ' 至 ' + r.last : '—';
+    return [code, ...values, r.source || '—', period, r.overlap ?? '—', r.status || '无记录'];
+  });
+  const count = checkRows.filter((r) => r.at(-1) === '重叠区间一致（阈值内）' && r[2] === m.last && r[6].endsWith(m.last)).length;
+  $('freshness').textContent =
+    '行情截至 ' +
+    m.last +
+    '　·　' +
+    count +
+    '/' +
+    m.health.length +
+    ' 只通过近期核验' +
+    (age > 7 ? '　·　超过七天未更新' : '');
+  const dates = [
+    ['ETF 行情', m.last],
+    ['基金净值', m.auxiliary.fund_nav],
+    ['国债曲线', m.auxiliary.bond_yield],
+    ['汇率', m.auxiliary.fx_rate],
+    ['穿透与归因', m.factors.date],
+    ['期货期权', m.chain.date],
+  ];
+  $('dataDates').innerHTML = dates
+    .map(([label, day]) => '<div><small>' + label + '</small><b>' + esc(day) + '</b></div>')
+    .join('');
+  $('revisions').textContent=m.revisions.map(r=>r.symbol+' · '+r.dates.join('、')+' 除息，每份 '+r.cash+' 元。核对 '+r.checked_days+' 个历史交易日，其中 '+r.raw_differences+' 日存在跨源原价差异，保留原始收盘价。').join(' ');
+  $('healthTable').innerHTML =
+    '<table><thead><tr><th>ETF</th><th>首日</th><th>末日</th><th>有效日</th><th>缺口</th><th>本次来源</th><th>核验区间</th><th>重叠日</th><th>状态</th></tr></thead><tbody>' +
+    checkRows
+      .map((row) => '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>')
+      .join('') +
+    '</tbody></table>';
+  const buttons = [...$('tools').querySelectorAll('[data-tool]')];
+  $('eventCount').textContent = m.events.length;
+  function selectTool(id) {
+    for (const button of buttons) {
+      const pane = $(button.dataset.tool),
+        visible = pane.id === id;
+      button.setAttribute('aria-pressed', String(visible));
+      button.setAttribute('aria-controls', pane.id);
+      pane.hidden = !visible;
+      if (pane.tagName === 'DETAILS') {
+        pane.open = visible;
+        const heading = pane.querySelector('summary');
+        heading.tabIndex = -1;
+        heading.onclick = (e) => e.preventDefault();
+      }
+    }
+  }
+  for (const button of buttons) button.onclick = () => selectTool(button.dataset.tool);
+  const initialView=new URLSearchParams(location.search).get('view');
+  selectTool(buttons.some(b=>b.dataset.tool===initialView)?initialView:'charts');
   load();
   wire();
   render();
