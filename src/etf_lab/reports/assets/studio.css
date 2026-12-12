@@ -545,3 +545,5 @@
   background: var(--panel);
   min-width: 90px;
 }
+
+#stories article{border-bottom:1px solid var(--line);padding:12px 0} #stories a{font-size:16px} #stories p{margin:3px 0} #events summary{color:var(--fg)}

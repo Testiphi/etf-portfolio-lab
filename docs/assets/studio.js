@@ -36,6 +36,7 @@
     timer,
     sent;
   const timing = (window.labTimings = { samples: [], started: performance.now() });
+  const showEvents = setupEvents({$,m,esc,fmt});
   const display = createResults({ $, m, esc, bp, fmt, timing });
   const active = () => state.list[state.active];
   const ids = () => (state.compare ? state.selected : [state.active]);
@@ -610,6 +611,7 @@
         r.name += ' · ' + (ids()[j] + 1);
     });
     display(result, state, ids());
+    showEvents(result,active(),ids().indexOf(state.active));
     const render = performance.now() - t;
     timing.samples.push({
       compute,

@@ -108,7 +108,7 @@ def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: floa
         (out / "about.html").write_text(site.render_about(counts=counts, data_version=data_version, data_quality=data_quality, results=results), encoding="utf-8")
         (out / ".nojekyll").write_text("", encoding="utf-8")
         export_preset_prices(con, out)
-        browser.export(con, out, results[0]["rf_annual"], data_version, site._page)
+        browser.export(con, out, results[0]["rf_annual"], data_version, site._page, snapshot)
 
         manifest.write_manifest(
             out, db_path=Path(db_path) if db_path is not None else repo.DEFAULT_DB_PATH,

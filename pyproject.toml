@@ -1,6 +1,6 @@
 [project]
 name = "etf-portfolio-lab"
-version = "0.4.0"
+version = "0.5.0"
 description = "A股指数ETF组合数值实验室：教学导向的回测、风险敞口、蒙特卡洛与对冲数值工具（教育用途，非投资建议）"
 readme = "README.md"
 requires-python = ">=3.11"

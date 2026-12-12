@@ -1,5 +1,6 @@
 """Public daily observations for the browser lab. No portfolio or account tables."""
 
+from dataclasses import asdict
 import json
 import math
 import shutil
@@ -17,7 +18,7 @@ BENCHMARKS = {
     "000012": "上证国债指数",
 }
 ASSETS = (
-    "engine.js",
+    "events.js", "engine.js",
     "optimizer.js",
     "walk.js",
     "research.js",
@@ -31,7 +32,7 @@ ASSETS = (
 )
 
 
-def export(con, out: Path, rf: float, version: str, page) -> None:
+def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
     assets = Path(__file__).with_name("assets")
     for name in ASSETS:
         shutil.copyfile(assets / name, out / "assets" / name)
@@ -82,6 +83,7 @@ def export(con, out: Path, rf: float, version: str, page) -> None:
         )
     meta = dict(
         health=health,
+        events=[dict(date=snapshot.date, **asdict(item)) for item in snapshot.items],
         first=str(days[0]),
         last=str(days[-1]),
         schema=2,
@@ -100,6 +102,7 @@ def export(con, out: Path, rf: float, version: str, page) -> None:
     body = body.replace(
         "__RESEARCH__", (assets / "opt.html").read_text(encoding="utf8")
     )
+    body = body.replace("__EVENTS__", (assets/"events.html").read_text(encoding="utf8"))
     body = body.replace(
         "__META__", json.dumps(meta, ensure_ascii=False).replace("<", r"\u003c")
     )
