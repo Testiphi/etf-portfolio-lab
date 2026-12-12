@@ -4,9 +4,9 @@
 
 打开工作台，点 **复制并对比**，再拖动副本的权重。两组使用相同交易日和基准，原组合保留。继续进入「组合优化」，可以检验训练期选出的权重在后续行情中的表现。
 
-**1.0.0rc1 · 候选版**　[验收记录](ACCEPTANCE-1.0.0rc1.md) · [架构](ARCHITECTURE.md) · [开发指南](DEVELOPMENT.md) · [分发范围](DATA-RIGHTS.md)
+**1.0.0rc2 · 候选版**　[验收记录](ACCEPTANCE-1.0.0rc2.md) · [架构](ARCHITECTURE.md) · [开发指南](DEVELOPMENT.md) · [分发范围](DATA-RIGHTS.md)
 
-![使用模拟资产演示组合调权与回测](assets/rc1/demo.png)
+![使用模拟资产演示组合调权与回测](assets/rc2/demo.png)
 
 ## 先试一下
 
@@ -24,6 +24,12 @@ python scripts/build_demo.py
 
 **本地研究版**可直接打开 [docs/lab.html](docs/lab.html)，无需注册。包含 14 只 ETF、6 个基准、最多 4 组同期回测，以及事件、持仓和衍生品研究。[示例报告](docs/index.html)提供定投、风险归因、利率情景与模拟。真实数据分发权限仍待确认。
 
+## 保存和复现
+
+- **从示例开始**　选「复制并调整权重」复现报告区间。要沿用工作台的日期和基准，打开编辑器底部「从示例复制」并勾选沿用条件。
+- **保留自己的研究**　浏览器会自动保存组合。换设备前，在「组合备份与导入」中导出 JSON。备份包含名称和权重，请妥善保管。
+- **与他人对比**　分享链接固定当前请求日期，包含资产代码、目标权重和回测条件，不含名称。链接使用打开时的行情版本。走势图上方可下载完整日线 CSV 和当前曲线 PNG。
+
 ## 可以验证什么
 
 | 研究问题 | 工作台入口 | 计算方法 |
@@ -39,7 +45,7 @@ python scripts/build_demo.py
 
 - 原生 JavaScript、Web Worker 与 Canvas 在浏览器计算。Python、DuckDB、NumPy、Pandas、SciPy 支持离线构建与独立数值对照。
 - [数据批次](src/etf_lab/pipeline.py)校验日期、历史衔接与输入摘要，成功后更新候选指针。[构建清单](docs/build-manifest.json)记录数据日期、参数和公开文件摘要。
-- [验证工作流](.github/workflows/verify.yml)覆盖 Python、Node、wheel 和三种浏览器内核。RC1 的测试结果来自本机，托管 CI 尚未运行。
+- [验证工作流](.github/workflows/verify.yml)覆盖 Python、Node、wheel 和三种浏览器内核。[查看最近一次运行](https://github.com/Testiphi/etf-portfolio-lab/actions/workflows/verify.yml)。
 
 ## 数据与使用边界
 
