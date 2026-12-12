@@ -174,6 +174,7 @@ def run(browser, url):
         width(w)
         if w in (390, 1440):
             page.locator("#research").screenshot(path=OUT / f"research-{w}.png")
+    click("#advanced > summary")
     page.fill("#max", "25")
     assert page.is_hidden("#researchOutput")
     click("#solve")

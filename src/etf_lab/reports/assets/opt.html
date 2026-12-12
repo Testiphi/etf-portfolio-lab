@@ -1,6 +1,11 @@
 <details id="research">
 <summary>组合优化与样本外验证 <small>研究工具</small></summary>
 <p id="universe"></p>
+<div class="line goals"><label>优化目标 <select id="goal"><option value="minimum">降低波动 · 最小方差</option><option value="sharpe">提高风险调整后收益 · 最大夏普</option><option value="parity">均衡风险贡献 · 风险平价</option></select></label>
+<button class="active" id="solve">运行优化</button></div>
+<p id="training" role="status"></p>
+<button id="extend" hidden>改用近 3 年</button> <button id="shorten" hidden>缩短训练窗口</button>
+<details id="advanced"><summary>高级参数与约束</summary>
 <div class="settings">
 <label>单项下限 %<input type="number" id="min" value="0" min="0" max="100" step=".01"></label>
 <label>单项上限 %<input type="number" id="max" value="100" min="0" max="100" step=".01"></label>
@@ -9,10 +14,13 @@
 <label>训练收益日数<input type="number" id="train" value="252" min="60" max="2520"></label>
 <label>滚动间隔<select id="step"><option value="0">固定持有</option><option value="21">21 日</option><option value="63" selected>63 日</option><option value="126">126 日</option><option value="252">252 日</option></select></label>
 <label>单边成本 bp<input type="number" id="bps" value="5" min="0" max="100" step=".1"></label>
-<button class="active" id="solve">运行优化</button>
-</div>
+</div></details>
 <p id="notice" role="status"></p>
 <section id="researchOutput" hidden>
+<h2>样本外 · 扣费后表现</h2>
+<p id="orange"></p>
+<canvas id="outcurve" aria-label="样本外净值"></canvas>
+<div id="scores"></div>
 <h2>首期训练 · 有效前沿</h2>
 <p id="trange"></p>
 <div class="optplot"><canvas id="frontier" aria-label="横轴年化风险，纵轴算术年化收益"></canvas><div id="models"></div></div>
@@ -20,10 +28,6 @@
 <div id="weights"></div>
 <button id="apply">复制首期权重并对比</button>
 <small>复制后按工作台区间做静态回测，含训练期。</small>
-<h2>样本外 · 扣费后表现</h2>
-<p id="orange"></p>
-<canvas id="outcurve" aria-label="样本外净值"></canvas>
-<div id="scores"></div>
 <details><summary>各期训练窗口及调仓权重</summary><div id="history"></div></details>
 </section>
 <details><summary>约束与计算假设</summary>

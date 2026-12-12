@@ -124,7 +124,7 @@
     return { mean, cov };
   }
 
-  function compute({ dates, series }, { portfolios, benchmark, start, end, policy, rf }) {
+  function compute({ dates, series }, { portfolios, benchmark, start, end, policy, rf, training }) {
     if (!['daily', 'never'].includes(policy) || !Number.isFinite(rf) || rf <= -1)
       throw Error('回测参数有误');
     if (!portfolios.length || portfolios.length > 4) throw Error('请选择 1 至 4 个组合');
@@ -141,7 +141,17 @@
       rows.push(ref);
     }
     const corr = correlation(rows.map(({ nav }) => nav.subarray(1).map((x, i) => x / nav[i] - 1)));
-    return { days, range, rows, corr };
+    // Training includes zero-weight candidates, and only the active portfolio.
+    let trainingDays;
+    if (training) {
+      const universe = benchmark ? [...training, benchmark] : training;
+      trainingDays = 0;
+      for (let i = 0; i < dates.length; i++) {
+        if (dates[i] >= start && dates[i] <= end && universe.every((k) => series[k]?.[i] > 0))
+          trainingDays++;
+      }
+    }
+    return { days, range, rows, corr, trainingDays };
   }
   root.Engine = { align, matrix, estimate, prepare, normalize, compute, correlation };
 })(typeof self === 'undefined' ? module.exports : self);

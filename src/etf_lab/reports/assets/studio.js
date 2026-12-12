@@ -608,6 +608,7 @@
       $('results').scrollIntoView();
       $('results').querySelector('button:not([hidden])')?.focus({ preventScroll: true });
     };
+    $('extend').onclick = () => $('periods').querySelector('[data-period="36"]').click();
     $('backToStudy').onclick = () => {
       const i = state.list.findIndex((p) => p.id === originalStudy);
       if (i < 0) return;
@@ -696,7 +697,15 @@
     const end = period === 'custom' ? state.end : m.last,
       start = period === 'custom' ? state.start : offset(end, period);
     const portfolios = ids().map((i) => Object.fromEntries(state.list[i].rows.map((r) => [r.key, r.w])));
-    const query = { portfolios, benchmark, policy, start, end, rf: m.rf },
+    const query = {
+        portfolios,
+        benchmark,
+        policy,
+        start,
+        end,
+        rf: m.rf,
+        training: active().rows.map((r) => r.key),
+      },
       id = generation;
     sent = { at: performance.now(), start, end };
     if (worker) {
@@ -736,6 +745,7 @@
       if (!r.ref && ids().filter((i) => state.list[i].name === r.name).length > 1)
         r.name += ' · ' + (ids()[j] + 1);
     });
+    invalidate.preview(result.trainingDays);
     display(result, state, ids());
     if (jumpAfterApply) {
       jumpAfterApply = false;
