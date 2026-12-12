@@ -8,16 +8,17 @@
   </div>
   <details id="health"><summary><span id="freshness"></span><span class="qualityLink">核验明细</span></summary><div id="dataDates"></div><p id="lagNote"></p><p id="indexLag"></p><p id="revisions"></p><div style="overflow:auto" id="healthTable"></div><p>缺口按上市后至快照末日的行情日期并集统计，不含全库同步缺报。校验为未复权收盘价与搜狐的交叉检查，限表内所示日期。历史数据和前复权口径另行审计。</p></details>
   <div id="alert" role="status"></div>
+  <div id="newGuide" hidden>先添加一只 ETF，再调整比例。开启自动配平后，其余未锁定的资产会按比例分配。</div>
   <input id="url" aria-label="匿名分享链接" readonly hidden>
   <div id="choices" hidden></div>
   <button class="mobile" id="mobileEditor"></button>
   <div class="desk">
     <aside>
-      <div class="line"><strong>编辑组合</strong><button id="create">＋ 新建</button></div>
+      <div class="line"><strong>编辑组合</strong><button id="create">＋ 新建组合</button></div>
       <select id="picker" aria-label="当前组合"></select>
       <div class="line"><input id="name" maxlength="32" aria-label="组合名称"><button id="copy">复制</button><button id="delete">删除</button></div>
       <div id="balance"></div><div id="bar"></div>
-      <div class="line"><label><input id="auto" type="checkbox"> 自动配平</label><button id="equal">等权</button><button id="normalize">归一化</button><button id="reset">重置</button></div>
+      <div class="line"><label><input id="auto" type="checkbox"> 自动配平</label><button id="equal">等权</button><button id="normalize">归一化</button><button id="reset">清空</button></div>
       <button id="add">＋ 添加 ETF</button>
       <section id="searchbox" hidden>
         <div class="line"><input type="search" id="search" placeholder="代码、名称或类别" aria-label="搜索 ETF"><button id="close">关闭</button></div>
@@ -29,7 +30,7 @@
       <button class="mobile" id="jump">查看回测 ↓</button>
     </aside>
     <section id="results">
-      <div class="line"><h1 id="title"></h1><button class="mobile" id="edit">编辑 ↑</button></div>
+      <div class="line"><h1 id="title"></h1><button id="trial" title="复制当前组合并进入两组对比，原权重保留">复制并对比 ↗</button><button class="mobile" id="edit">编辑 ↑</button></div>
       <div id="periods"></div>
       <div class="settings">
         <label>请求起始日<input type="date" id="start"></label><label>请求截止日<input type="date" id="end"></label>
@@ -40,6 +41,7 @@
       <div id="message" role="status">正在读取历史行情…</div>
       <div id="output" hidden>
         <div id="stats"></div>
+        <p id="difference" hidden></p>
         <nav id="tools" aria-label="研究视图">
           <button data-tool="charts">走势</button>
           <button data-tool="research">组合优化</button>
@@ -65,7 +67,10 @@
       </div>
       <details><summary>计算口径与使用范围</summary>
       <p id="method"></p><p>仅作历史研究。定投、归因与衍生品实验见<a href="index.html">原始示例报告</a>，示例不随此处的配置变化。</p></details>
-      <button id="defaults">恢复初始示例</button>
+      <button id="defaults" aria-expanded="false" aria-controls="confirmReset">恢复初始示例</button>
+      <div id="confirmReset" hidden>这会替换本机当前的全部组合。刷新前可撤销。
+        <button id="cancelReset">取消</button> <button id="acceptReset">恢复全部示例</button>
+      </div>
     </section>
   </div>
 </div>

@@ -22,6 +22,7 @@ BENCHMARKS = {
 ASSETS = (
     "exposure.js",
     "events.js",
+    "plotly.LICENSE.txt",
     "chain.js",
     "engine.js",
     "optimizer.js",

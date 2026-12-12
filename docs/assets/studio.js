@@ -8,7 +8,7 @@
   const fmt = (x, percent = true) =>
     x == null ? '—' : (x * (percent ? 100 : 1)).toFixed(2) + (percent ? '%' : '');
   const bp = (x) => +(x / 100).toFixed(2) + '%';
-  const key = 'etf-lab:workspace:2',
+  const key = m.demo ? 'etf-lab:demo:1' : 'etf-lab:workspace:2',
     past = [],
     future = [];
   const periods = {
@@ -24,6 +24,7 @@
   const report = (msg) => {
     $('alert').textContent = msg;
   };
+  let storageBlocked = false;
   let state = P.seed(m),
     shared = false,
     replacing = null,
@@ -36,9 +37,9 @@
     timer,
     sent;
   const timing = (window.labTimings = { samples: [], started: performance.now() });
-  setupChain({ $, m, fmt, esc });
-  const drawRisk = setupRisk({ $, m, active: () => active(), esc, fmt });
-  const showEvents = setupEvents({ $, m, esc, fmt });
+  if (!m.demo) setupChain({ $, m, fmt, esc });
+  const drawRisk = m.demo ? () => {} : setupRisk({ $, m, active: () => active(), esc, fmt });
+  const showEvents = m.demo ? () => {} : setupEvents({ $, m, esc, fmt });
   const display = createResults({ $, m, esc, bp, fmt, timing });
   const active = () => state.list[state.active];
   const ids = () => (state.compare ? state.selected : [state.active]);
@@ -53,9 +54,16 @@
         state = value;
       }
     } catch {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) localStorage.setItem(key + ':unreadable', raw);
+      } catch {
+        storageBlocked = true;
+      }
       report('本地配置不可用，已载入默认示例。');
     }
     const hash = location.hash.slice(1);
+    if (m.demo) return;
     if (hash.startsWith('share=')) {
       try {
         state = P.restore(hash.slice(6), m);
@@ -97,6 +105,7 @@
       return;
     }
     try {
+      if (storageBlocked) throw Error();
       localStorage.setItem(key, snapshot());
       $('saved').textContent = '已保存到本机';
     } catch {
@@ -215,6 +224,12 @@
   function render() {
     $('studio').classList.toggle('comparing', state.compare);
     $('share').disabled = false;
+    $('trial').hidden = state.compare || !active().rows.length;
+    $('newGuide').hidden = active().rows.length > 0;
+    $('confirmReset').hidden = true;
+    $('defaults').setAttribute('aria-expanded', 'false');
+    $('single').setAttribute('aria-pressed', String(!state.compare));
+    $('compare').setAttribute('aria-pressed', String(state.compare));
     $('searchbox').hidden = $('url').hidden = true;
     $('picker').innerHTML = state.list
       .map((p, i) => '<option value="' + i + '">' + (i + 1) + ' · ' + esc(p.name) + '</option>')
@@ -339,10 +354,11 @@
       Object.entries(m.indices)
         .map(([k, v]) => '<option value="' + k + '">' + esc(v) + '</option>')
         .join('');
-    $('method').textContent =
-      'ETF 前复权收盘价与指数收盘点位按共同交易日对齐，剔除缺失及零权重项。起点 1，收盘再平衡或买入持有，费用为零。收益按自然日 365.25 年化，样本波动按 252 日折算。夏普使用固定年无风险利率 ' +
-      (100 * m.rf).toFixed(4) +
-      '%（与本次示例报告一致）。超额为累计收益差。短期年化可能极端。';
+    $('method').textContent = m.demo
+      ? '全部资产和路径为程序生成。按共同工作日对齐，零费用。收益按 365.25 天年化，波动按 252 日折算。模拟年无风险利率为 2%。'
+      : 'ETF 前复权收盘价与指数收盘点位按共同交易日对齐，剔除缺失及零权重项。起点 1，收盘再平衡或买入持有，费用为零。收益按自然日 365.25 年化，样本波动按 252 日折算。夏普使用固定年无风险利率 ' +
+        (100 * m.rf).toFixed(4) +
+        '%（与本次示例报告一致）。超额为累计收益差。短期年化可能极端。';
     $('samples').innerHTML = m.presets
       .map((p, i) => '<button data-preset="' + i + '">' + esc(p.name) + '</button>')
       .join('');
@@ -351,7 +367,35 @@
     };
     $('undo').onclick = () => travel(past, future);
     $('redo').onclick = () => travel(future, past);
-    $('defaults').onclick = () =>
+    $('trial').onclick = () => {
+      if (state.list.length >= 16) return report('最多保留 16 个组合，请先删除一项。');
+      if (P.sum(active().rows) !== 10000) return report('请先将当前权重配满，然后复制对比。');
+      change(() => {
+        const base = state.active;
+        const copy = structuredClone(active());
+        copy.name = copy.name.slice(0, 28) + ' 试调';
+        state.active = state.list.push(copy) - 1;
+        state.compare = true;
+        state.selected = [base, state.active];
+        $('studio').classList.add('expanded');
+        selectTool('charts');
+      });
+      queueMicrotask(() => {
+        const input = $('holdings').querySelector('input[type=range]:enabled');
+        (input || $('picker')).focus({ preventScroll: true });
+      });
+    };
+    $('defaults').onclick = () => {
+      $('confirmReset').hidden = false;
+      $('defaults').setAttribute('aria-expanded', 'true');
+      $('cancelReset').focus();
+    };
+    $('cancelReset').onclick = () => {
+      $('confirmReset').hidden = true;
+      $('defaults').setAttribute('aria-expanded', 'false');
+      $('defaults').focus();
+    };
+    $('acceptReset').onclick = () =>
       change(() => {
         state = P.seed(m);
       });
@@ -505,7 +549,9 @@
       $('studio').classList.add('expanded');
       $('picker').focus();
     };
+    $('share').hidden = !!m.demo;
     $('share').onclick = async () => {
+      if (m.demo) return;
       try {
         const base =
           location.protocol === 'file:'
@@ -549,6 +595,7 @@
     pending = false;
     $('url').hidden = true;
     if ($('share').disabled) return;
+    $('difference').hidden = true;
     const invalid = ids().find((i) => P.sum(state.list[i].rows) !== 10000);
     if (invalid !== undefined) {
       $('output').hidden = true;
@@ -613,6 +660,21 @@
         r.name += ' · ' + (ids()[j] + 1);
     });
     display(result, state, ids());
+    if (state.compare && ids().length === 2) {
+      const [a, b] = result.rows;
+      const equal = a.nav.every((v, i) => Math.abs(v - b.nav[i]) < 1e-12);
+      const pp = (value) => (value > 0 ? '+' : '') + (value * 100).toFixed(2) + ' 个百分点';
+      $('difference').textContent = equal
+        ? '两组走势相同。调整一组权重，即可查看差异。'
+        : b.name +
+          ' 相对 ' +
+          a.name +
+          '　累计收益 ' +
+          pp(b.total - a.total) +
+          '　回撤幅度 ' +
+          pp(a.depth - b.depth);
+      $('difference').hidden = false;
+    }
     drawRisk();
     showEvents(result, active(), ids().indexOf(state.active));
     const render = performance.now() - t;
@@ -712,89 +774,91 @@
   });
   let watchdog;
   window.addEventListener('pagehide', finish);
-  const age = Math.floor((Date.now() - Date.parse(m.last)) / 86400000);
-  const checkRows = m.health.map(([code, ...values]) => {
-    const r = m.checks[code] || {};
-    const period = r.first ? r.first + ' 至 ' + r.last : '—';
-    return [
-      code,
-      ...values,
-      m.nav_dates[code] || '无记录',
-      r.source || '—',
-      period,
-      r.overlap ?? '—',
-      r.status || '无记录',
+  if (!m.demo) {
+    const age = Math.floor((Date.now() - Date.parse(m.last)) / 86400000);
+    const checkRows = m.health.map(([code, ...values]) => {
+      const r = m.checks[code] || {};
+      const period = r.first ? r.first + ' 至 ' + r.last : '—';
+      return [
+        code,
+        ...values,
+        m.nav_dates[code] || '无记录',
+        r.source || '—',
+        period,
+        r.overlap ?? '—',
+        r.status || '无记录',
+      ];
+    });
+    const count = checkRows.filter(
+      (r) => r.at(-1) === '重叠区间一致（阈值内）' && r[2] === m.last && r[7].endsWith(m.last),
+    ).length;
+    $('freshness').textContent =
+      '行情截至 ' +
+      m.last +
+      '　·　' +
+      count +
+      '/' +
+      m.health.length +
+      ' 只通过近期核验' +
+      (age > 7 ? '　·　超过七天未更新' : '');
+    const navDays = Object.values(m.nav_dates).sort();
+    const navDate =
+      navDays.length && navDays[0] !== navDays.at(-1)
+        ? navDays[0].slice(0, 4) === navDays.at(-1).slice(0, 4)
+          ? navDays[0].slice(5) + ' 至 ' + navDays.at(-1).slice(5)
+          : navDays[0] + ' 至 ' + navDays.at(-1)
+        : m.auxiliary.fund_nav;
+    const dates = [
+      ['ETF 行情', m.last],
+      ['基金净值末日', navDate],
+      ['国债曲线', m.auxiliary.bond_yield],
+      ['汇率', m.auxiliary.fx_rate],
+      ['持仓披露', m.factors.holdings_date],
+      ['因子归因', m.factors.date],
+      ['期货期权', m.chain.date],
     ];
-  });
-  const count = checkRows.filter(
-    (r) => r.at(-1) === '重叠区间一致（阈值内）' && r[2] === m.last && r[7].endsWith(m.last),
-  ).length;
-  $('freshness').textContent =
-    '行情截至 ' +
-    m.last +
-    '　·　' +
-    count +
-    '/' +
-    m.health.length +
-    ' 只通过近期核验' +
-    (age > 7 ? '　·　超过七天未更新' : '');
-  const navDays = Object.values(m.nav_dates).sort();
-  const navDate =
-    navDays.length && navDays[0] !== navDays.at(-1)
-      ? navDays[0].slice(0, 4) === navDays.at(-1).slice(0, 4)
-        ? navDays[0].slice(5) + ' 至 ' + navDays.at(-1).slice(5)
-        : navDays[0] + ' 至 ' + navDays.at(-1)
-      : m.auxiliary.fund_nav;
-  const dates = [
-    ['ETF 行情', m.last],
-    ['基金净值末日', navDate],
-    ['国债曲线', m.auxiliary.bond_yield],
-    ['汇率', m.auxiliary.fx_rate],
-    ['持仓披露', m.factors.holdings_date],
-    ['因子归因', m.factors.date],
-    ['期货期权', m.chain.date],
-  ];
-  const delayed = m.health
-    .filter(([key]) => !m.nav_dates[key] || m.nav_dates[key] < m.last)
-    .map(([key]) => key);
-  $('lagNote').textContent = delayed.length
-    ? '净值披露滞后　' +
-      delayed.map((code) => code + '（' + (m.nav_dates[code] || '无记录') + '）').join('、') +
-      '。回测按场内价格计算，折溢价仅比较同日数据。'
-    : '价格与最新净值日期一致。';
-  const stale = Object.entries(m.index_dates).filter(([, day]) => day < m.last);
-  $('indexLag').textContent = stale
-    .map(
-      ([code, day]) =>
-        (code === 'hkHSTECH' ? '恒生科技指数（非工作台基准）' : code) + ' 最近数据 ' + day,
-    )
-    .join(' · ');
-  $('dataDates').innerHTML = dates
-    .map(([label, day]) => '<div><small>' + label + '</small><b>' + esc(day) + '</b></div>')
-    .join('');
-  $('revisions').textContent = m.revisions
-    .map(
-      (r) =>
-        r.symbol +
-        ' · ' +
-        r.dates.join('、') +
-        ' 除息，每份 ' +
-        r.cash +
-        ' 元。核对 ' +
-        r.checked_days +
-        ' 个历史交易日，其中 ' +
-        r.raw_differences +
-        ' 日存在跨源原价差异，保留原始收盘价。',
-    )
-    .join(' ');
-  $('healthTable').innerHTML =
-    '<table><thead><tr><th>ETF</th><th>首日</th><th>末日</th><th>有效日</th><th>缺口</th><th>净值截至</th><th>本次来源</th><th>核验区间</th><th>重叠日</th><th>状态</th></tr></thead><tbody>' +
-    checkRows
-      .map((row) => '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>')
-      .join('') +
-    '</tbody></table>';
+    const delayed = m.health
+      .filter(([key]) => !m.nav_dates[key] || m.nav_dates[key] < m.last)
+      .map(([key]) => key);
+    $('lagNote').textContent = delayed.length
+      ? '净值披露滞后　' +
+        delayed.map((code) => code + '（' + (m.nav_dates[code] || '无记录') + '）').join('、') +
+        '。回测按场内价格计算，折溢价仅比较同日数据。'
+      : '价格与最新净值日期一致。';
+    const stale = Object.entries(m.index_dates).filter(([, day]) => day < m.last);
+    $('indexLag').textContent = stale
+      .map(
+        ([code, day]) =>
+          (code === 'hkHSTECH' ? '恒生科技指数（非工作台基准）' : code) + ' 最近数据 ' + day,
+      )
+      .join(' · ');
+    $('dataDates').innerHTML = dates
+      .map(([label, day]) => '<div><small>' + label + '</small><b>' + esc(day) + '</b></div>')
+      .join('');
+    $('revisions').textContent = m.revisions
+      .map(
+        (r) =>
+          r.symbol +
+          ' · ' +
+          r.dates.join('、') +
+          ' 除息，每份 ' +
+          r.cash +
+          ' 元。核对 ' +
+          r.checked_days +
+          ' 个历史交易日，其中 ' +
+          r.raw_differences +
+          ' 日存在跨源原价差异，保留原始收盘价。',
+      )
+      .join(' ');
+    $('healthTable').innerHTML =
+      '<table><thead><tr><th>ETF</th><th>首日</th><th>末日</th><th>有效日</th><th>缺口</th><th>净值截至</th><th>本次来源</th><th>核验区间</th><th>重叠日</th><th>状态</th></tr></thead><tbody>' +
+      checkRows
+        .map((row) => '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>')
+        .join('') +
+      '</tbody></table>';
+  }
   const buttons = [...$('tools').querySelectorAll('[data-tool]')];
-  $('eventCount').textContent = m.events.length;
+  if (!m.demo) $('eventCount').textContent = m.events.length;
   function selectTool(id) {
     for (const button of buttons) {
       const pane = $(button.dataset.tool),
@@ -819,7 +883,11 @@
   // A same-document share link should not silently leave the previous editor visible.
   window.addEventListener('hashchange', () => location.reload());
   try {
-    if (location.protocol === 'file:') fallback();
+    if (m.demo) {
+      const t = performance.now();
+      db = Engine.prepare($('demoPrices').textContent);
+      init({ version: db.version, parse: performance.now() - t });
+    } else if (location.protocol === 'file:') fallback();
     else {
       worker = new Worker('assets/runner.js');
       watchdog = setTimeout(fallback, 12000);

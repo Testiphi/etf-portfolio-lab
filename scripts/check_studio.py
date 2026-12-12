@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-OUT = ROOT / "assets" / "v09"
+OUT = ROOT / "assets" / "rc1"
 OUT.mkdir(exist_ok=True, parents=True)
 PREFIX = "/etf-portfolio-lab/"
 
@@ -102,6 +102,15 @@ def run(browser, url):
         warm.append(page.evaluate("performance.now()"))
     result["reload_ready"] = stats(warm)
     snap("editor")
+    click("#trial")
+    wait()
+    page.locator("#holdings input[type=number]").first.fill("35")
+    page.locator("#holdings input[type=number]").first.press("Tab")
+    wait()
+    snap("trial")
+    click("#defaults")
+    click("#acceptReset")
+    wait()
     click("#health > summary")
     assert page.locator("#healthTable tbody tr").count() == 14
     page.locator("#health").screenshot(path=OUT / "audit.png")
@@ -180,6 +189,7 @@ def run(browser, url):
     assert "最小方差" in page.inner_text("#stats")
     assert "100%" in page.inner_text("#balance")
     click("#defaults")
+    click("#acceptReset")
     wait()
     # Test a real copy from the existing report.
     page.goto(url + "index.html")
@@ -188,6 +198,7 @@ def run(browser, url):
     wait()
     assert page.locator("#picker option").count() == 5
     click("#defaults")
+    click("#acceptReset")
     wait()
     start = time.monotonic()
     click("#create")

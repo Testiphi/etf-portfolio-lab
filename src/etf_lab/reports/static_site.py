@@ -1167,7 +1167,7 @@ $body
 </main>
 <footer class="container">
   <p class="disclaimer">$disclaimer</p>
-  <p class="meta">版本 $version · 数据版本 $data_version · 生成于 $generated</p>
+  <p class="meta">版本 $version · 数据版本 $data_version · 生成于 $generated · <a href="$rootassets/plotly.LICENSE.txt">Plotly 许可</a></p>
 </footer>
 </body>
 </html>

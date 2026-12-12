@@ -30,6 +30,7 @@ def source_digest(root: Path) -> str:
             ".py",
             ".js",
             ".css",
+            ".txt",
             ".html",
             ".json",
             ".sql",

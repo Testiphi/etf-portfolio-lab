@@ -868,3 +868,69 @@
 #studio #health p:empty {
   display: none;
 }
+
+#studio #trial {
+  font-size: 13px;
+  color: var(--accent);
+  background: #122e30;
+  border-color: #28524e;
+}
+#studio #trial:hover {
+  border-color: var(--accent);
+}
+#results > .line {
+  flex-wrap: wrap;
+}
+#newGuide,
+#difference,
+#confirmReset {
+  padding: 10px 14px;
+  margin: 10px 0;
+  border-radius: 8px;
+  background: #19293b;
+  color: #c2d4e8;
+  overflow-wrap: anywhere;
+}
+#difference {
+  font-size: 13px;
+  border-left: 3px solid var(--accent);
+}
+#studio #acceptReset {
+  color: var(--warn);
+}
+#studio #confirmReset button {
+  margin: 6px 0;
+}
+#studio #create {
+  color: var(--accent);
+}
+#studio button:focus-visible,
+#studio input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  #studio #edit {
+    display: none;
+  }
+  #studio #trial {
+    font-size: 12px;
+    padding: 7px;
+  }
+  #studio #mobileEditor {
+    display: block;
+    margin: 8px 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #studio:not(.comparing) #mobileEditor {
+    display: none;
+  }
+  #studio:not(.comparing) #edit {
+    display: block;
+  }
+  #studio #results h1 {
+    font-size: 20px;
+  }
+}
