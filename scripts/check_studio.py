@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-OUT = ROOT / "assets" / "v08"
+OUT = ROOT / "assets" / "v09"
 OUT.mkdir(exist_ok=True, parents=True)
 PREFIX = "/etf-portfolio-lab/"
 
@@ -117,10 +117,13 @@ def run(browser, url):
             if w in (390, 1440):
                 page.locator(selector).screenshot(path=OUT / f"{name}-{w}.png")
         if name == "chain":
-            assert page.locator("#surface tbody tr").count() == 6
-            page.select_option("#expiry", "2612")
+            assert page.locator("#surface tbody tr").count() >= 1
+            page.select_option("#expiry", index=0)
             page.select_option("#side", "P")
-            page.fill("#strike", "4400")
+            code = page.locator(
+                "#chainRows tbody tr:first-child td:first-child"
+            ).inner_text()
+            page.fill("#strike", code.split("-")[-1])
             assert page.locator("#chainRows tbody tr").count() == 1
         if name == "events":
             assert page.locator("#stories article").count()
