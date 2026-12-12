@@ -1,14 +1,16 @@
 {
   "schema_version": 1,
+  "browser_schema": 2,
+  "market_sha256": "098a6c548f71c4e4bb81e15fe7dc8f8615dd68d5e32540919108d0f19eebe7bc",
   "news_snapshot": {
     "date": "2025-12-26",
     "items": 4,
     "source": "https://github.com/Testiphi/TrendRadar/blob/5f164d47a9ed2a98fed6eb304021441218305411/output/news/2025-12-26.db",
     "sha256": null
   },
-  "generated_at_utc": "2026-12-12T04:10:27.564871+00:00",
-  "code_version": "0.1.0",
-  "source_sha256": "ef6e49ea32b874095303904b100ca04fc7384542e984ea1580911c11c2661d25",
+  "generated_at_utc": "2026-12-12T04:32:12.929954+00:00",
+  "code_version": "0.2.0",
+  "source_sha256": "478b22d00bda90f2f53f9ead180a5f31d949e3f88533b66de38218f589ec8a21",
   "data_version": "20261006T185727",
   "database_sha256": "b78470020c2029aa8fdc15f2f9a84ab42d6a8c0a0384b5d9dd4071b06545d0fa",
   "requirements_lock_sha256": "d43e99263eca7616146d77eefeb3cd99f93ea1ca3b76efb6bdb42d81ae0cc3d9",

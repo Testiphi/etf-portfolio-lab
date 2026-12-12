@@ -26,7 +26,7 @@ h1,h2,h3,b { font-weight:600 }
 .brand { color:var(--fg); font-size:20px; font-weight:650; gap:11px; letter-spacing:-.5px }
 .brand svg { width:34px }
 .site-header nav { gap:30px }
-.site-header nav a,.section-nav a,.gear-labels label,.gear-custom summary { color:var(--muted); font-weight:500; white-space:nowrap }
+.site-header nav a,.section-nav a,.gear-labels label { color:var(--muted); font-weight:500; white-space:nowrap }
 .site-header a[aria-current],.site-header a:hover,.section-nav a:hover { color:var(--accent) }
 .repo { border-left:1px solid var(--line); padding-left:26px }
 main.container { position:relative; padding-top:30px; min-height:70vh }
@@ -41,10 +41,8 @@ h3 .badge { margin-left:8px }
 .gear-panes>.gear-pane { display:none }
 .gear-input { position:absolute; width:1px; height:1px; opacity:0; margin:0 }
 .gear-labels { position:absolute; right:0; top:40px; gap:14px; z-index:5 }
-.gear-labels>div,.gear-custom>summary { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px }
+.gear-labels>div { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px }
 .gear-labels label { border-radius:7px; padding:7px 16px; cursor:pointer }
-.gear-custom>summary { padding:11px 16px; color:var(--accent); background:transparent }
-.gear-custom .card { position:absolute; right:0; top:calc(100% + 8px); width:min(320px,92vw); box-shadow:0 14px 55px #0008 }
 .section-nav { gap:clamp(16px,2.7vw,42px); overflow-x:auto; border-bottom:1px solid var(--line); scrollbar-width:thin; margin-bottom:20px }
 .section-nav a { padding:10px 1px 13px; gap:8px; border-bottom:2px solid transparent }
 .section-nav a[aria-current] { color:var(--accent); border-color:currentColor }
@@ -150,8 +148,6 @@ footer.container { gap:10px; flex-wrap:wrap; border-top:1px solid var(--line); p
   .gear-labels>div { width:100%; justify-content:space-between; padding:3px }
   .gear-labels label { text-align:center; padding:8px 2px; font-size:13px; flex:auto }
   .gear-custom { position:absolute; top:56px; right:0 }
-  .gear-custom>summary { padding:5px; border:none; font-size:13px }
-  .gear-labels:has(.gear-custom[open]) { z-index:6 }
   .gear-wrap .titlebar .badge { display:none }
   .gear-wrap h1 { max-width:calc(100% - 102px); font-size:20px }
   .section-nav { margin-bottom:14px; font-size:13px; gap:0 4px; display:grid; grid-template-columns:repeat(4,1fr) }
@@ -187,3 +183,15 @@ footer.container { gap:10px; flex-wrap:wrap; border-top:1px solid var(--line); p
   .news-list span { grid-column:1/-1 }
   .news-list em { display:none }
 }
+
+.lab-link {padding:10px 15px;border-radius:9px;background:var(--accent);color:#09171b;font-weight:600}
+.lab-link:hover {color:#102230;background:white}
+.clone {display:block;margin-top:10px;text-align:right;font-size:13px}
+.site-header nav {flex-wrap:wrap}
+@media(max-width:760px){
+  .site-header .container {flex-wrap:wrap;padding:10px 0;gap:10px}
+  .site-header nav{gap:8px 14px;font-size:13px}
+  .site-header .repo {display:none}
+  .lab-link {padding:5px;font-size:12px}
+}
+@media(max-width:370px){.site-header nav{font-size:12px;gap:8px}}

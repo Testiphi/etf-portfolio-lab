@@ -1155,7 +1155,8 @@ $plotly
       <path d="M8 25V17l5-3v11m3 0V11l5-3v17m3 0V15l5-3v13" fill="#0b1820"/></svg>
     ETF Portfolio Lab</a>
   <nav aria-label="网站导航">
-    <a href="$rootindex"$home>组合分析</a>
+    <a href="$rootindex"$home>示例报告</a>
+    <a href="$rootlab"$lab>自定义与对比</a>
     <a href="$rootconcepts"$concepts>知识库</a>
     <a href="$rootabout"$about>数据与口径</a>
     <a class="repo" href="https://github.com/Testiphi/etf-portfolio-lab">GitHub ↗</a>
@@ -1177,10 +1178,11 @@ $body
 def _page(title: str, body: str, *, root: str = "", data_version: str = "—", active: str = "home") -> str:
     return PAGE.substitute(
         plotly=f'<script data-plotly src="{root}assets/plotly.min.js"></script>' if active == "home" else "",
-        **{k: ' aria-current="page"' if k == active else "" for k in ("home", "concepts", "about")},
+        **{k: ' aria-current="page"' if k == active else "" for k in ("home", "concepts", "about", "lab")},
         title=theme.esc(title),
         rootassets=f"{root}assets",
         rootindex=f"{root}index.html",
+        rootlab=f"{root}lab.html",
         rootconcepts=f"{root}concepts.html",
         rootabout=f"{root}about.html",
         body=body,
@@ -1402,7 +1404,8 @@ def render_dashboard(
 
     overview = _metrics_keyboard(result) + grid(
         plot(figures.fig_nav, "净值与回撤", 8, note="起始净值 1.00"),
-        theme.panel("资产配置", _allocation(result), span=4, subtitle="目标权重"),
+        theme.panel("资产配置", _allocation(result) +
+                    f'<a class="clone" href="lab.html#copy={theme.esc(result["key"])}">复制并调整权重 →</a>', span=4, subtitle="目标权重"),
         theme.panel("组合提醒", _insights_block(result), span=12),
     )
     plan = result.get("dca_plan") or {}
@@ -1524,13 +1527,7 @@ def render_index(
         f'<label for="gear{i}" title="{theme.esc(r["name"])}">'
         f'{theme.esc(short.get(r["key"], r["name"]))}</label>' for i, r in enumerate(results)
     )
-    custom = (
-        '<details class="gear-custom"><summary>＋ 自定义组合</summary>'
-        '<div class="card"><h3>在本地调整权重</h3>'
-        '<p>安装项目并采集行情后，运行</p>'
-        '<div class="formula">python -m etf_lab.cli app</div>'
-        '<a href="http://127.0.0.1:8080/lab">打开本地实验室 ↗</a></div></details>'
-    )
+    custom = '<a class="gear-custom lab-link" href="lab.html">＋ 自定义组合</a>'
     panes = "".join(
         f'<section class="gear-pane" id="pane{i}">{dashboards.get(str(r.get("key")), "")}</section>'
         for i, r in enumerate(results)

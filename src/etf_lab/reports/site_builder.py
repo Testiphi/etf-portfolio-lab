@@ -15,7 +15,7 @@ import pandas as pd
 
 from etf_lab.data import repo, trendradar
 from etf_lab.presets import PRESETS
-from etf_lab.reports import manifest, news, static_site as site, theme
+from etf_lab.reports import browser, manifest, news, static_site as site, theme
 
 def _copy_plotly_js(out_dir: Path) -> Path:
     """把 plotly.min.js 复制一份到 assets/，各页面共享（每页内联会让站点膨胀到几十 MB）。"""
@@ -108,6 +108,7 @@ def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: floa
         (out / "about.html").write_text(site.render_about(counts=counts, data_version=data_version, data_quality=data_quality, results=results), encoding="utf-8")
         (out / ".nojekyll").write_text("", encoding="utf-8")
         export_preset_prices(con, out)
+        browser.export(con, out, results[0]["rf_annual"], data_version, site._page)
 
         manifest.write_manifest(
             out, db_path=Path(db_path) if db_path is not None else repo.DEFAULT_DB_PATH,
@@ -144,6 +145,10 @@ def validate_bundle(staged: Path) -> None:
     for name in ("index.html", "about.html", "concepts.html", "assets/lab.js", "assets/style.css", "assets/plotly.min.js"):
         if not (staged / name).is_file():
             raise RuntimeError(f"构建缺少文件：{name}")
+    if metadata.get("browser_schema") == 2 or (staged / "lab.html").exists():
+        for name in ("lab.html", "data/market.js", *("assets/" + a for a in browser.ASSETS)):
+            if not (staged / name).is_file() or not (staged / name).stat().st_size:
+                raise RuntimeError(f"工作台缺少资源：{name}")
     for result in metadata["reports"]:
         key = result["key"]
         for name in (f"{key}.html", f"data/{key}.figs.js"):

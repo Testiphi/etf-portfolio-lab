@@ -150,18 +150,6 @@ function labReport(single) {
     });
   });
   window.addEventListener('popstate', route);
-  const custom = document.querySelector('.gear-custom');
-  if (custom) {
-    document.addEventListener('click', event => {
-      if (!custom.contains(event.target)) custom.open = false;
-    });
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && custom.open) {
-        custom.open = false;
-        custom.querySelector('summary').focus();
-      }
-    });
-  }
   route();
 }
 
