@@ -201,7 +201,10 @@
           '</small> ' +
           esc(m.funds[key][0]) +
           ' ⇄</button>' +
-          '<button class="minor" data-op="lock" aria-pressed="' +
+          '<button class="minor" aria-label="' +
+          (lock ? '解锁 ' : '锁定 ') +
+          key +
+          '" data-op="lock" aria-pressed="' +
           lock +
           '">' +
           (lock ? '解锁' : '锁定') +
@@ -227,6 +230,10 @@
     balance();
   }
   function render() {
+    const focused = document.activeElement;
+    const { period, index, op } = focused.dataset;
+    const row = focused.closest('#holdings article');
+    const rowIndex = row ? [...$('holdings').children].indexOf(row) : -1;
     $('studio').classList.toggle('comparing', state.compare);
     $('dateError').textContent = '';
     for (const id of ['start', 'end']) $(id).removeAttribute('aria-invalid');
@@ -238,6 +245,7 @@
     $('single').setAttribute('aria-pressed', String(!state.compare));
     $('compare').setAttribute('aria-pressed', String(state.compare));
     $('searchbox').hidden = $('url').hidden = true;
+    $('add').setAttribute('aria-expanded', 'false');
     $('picker').innerHTML = state.list
       .map((p, i) => '<option value="' + i + '">' + (i + 1) + ' · ' + esc(p.name) + '</option>')
       .join('');
@@ -260,6 +268,8 @@
           return (
             '<button data-index="' +
             i +
+            '" aria-pressed="' +
+            (j >= 0) +
             '" class="' +
             (j >= 0 ? 'picked' : '') +
             '" style="--c:' +
@@ -276,6 +286,8 @@
         ([k, v]) =>
           '<button data-period="' +
           k +
+          '" aria-pressed="' +
+          (state.period === k) +
           '" class="' +
           (state.period === k ? 'active' : '') +
           '">' +
@@ -289,6 +301,17 @@
       $('end').value = m.last;
     }
     inputs();
+    // Re-rendered controls must not drop keyboard users back at the document root.
+    let target;
+    if (period) target = $('periods').querySelector('[data-period="' + period + '"]');
+    if (index) target = $('choices').querySelector('[data-index="' + index + '"]');
+    if (op && rowIndex >= 0) {
+      const nodes = $('holdings').children;
+      target =
+        nodes[Math.min(rowIndex, nodes.length - 1)]?.querySelector('[data-op="' + op + '"]') || $('add');
+    }
+    target?.focus({ preventScroll: true });
+    $('mobileEditor').setAttribute('aria-expanded', String($('studio').classList.contains('expanded')));
     save();
     schedule();
   }
@@ -336,6 +359,7 @@
   function openSearch(index = null) {
     replacing = index;
     $('searchbox').hidden = false;
+    $('add').setAttribute('aria-expanded', 'true');
     $('search').value = $('category').value = '';
     search();
     $('search').focus();
@@ -478,7 +502,8 @@
         selectTool('charts');
         state.list.forEach((p) => (p.id = W.uid()));
       });
-    $('mobileEditor').onclick = () => $('studio').classList.toggle('expanded');
+    $('mobileEditor').onclick = () =>
+      $('mobileEditor').setAttribute('aria-expanded', String($('studio').classList.toggle('expanded')));
     $('picker').onchange = (e) => change(() => choose(+e.target.value));
     $('single').onclick = () => change(() => (state.compare = false));
     $('compare').onclick = () =>
@@ -558,6 +583,7 @@
     $('add').onclick = () => openSearch();
     $('close').onclick = () => {
       $('searchbox').hidden = true;
+      $('add').setAttribute('aria-expanded', 'false');
       $('add').focus();
     };
     $('search').oninput = $('category').onchange = search;
@@ -634,6 +660,7 @@
       };
     $('jump').onclick = () => {
       $('studio').classList.remove('expanded');
+      $('mobileEditor').setAttribute('aria-expanded', 'false');
       $('results').scrollIntoView();
       $('results').setAttribute('tabindex', '-1');
       $('results').focus({ preventScroll: true });
@@ -651,6 +678,7 @@
     };
     $('edit').onclick = () => {
       $('studio').classList.add('expanded');
+      $('mobileEditor').setAttribute('aria-expanded', 'true');
       $('picker').focus();
       $('picker').scrollIntoView({ block: 'center' });
     };
@@ -785,6 +813,7 @@
       jumpAfterApply = false;
       $('applied').hidden = false;
       $('studio').classList.remove('expanded');
+      $('mobileEditor').setAttribute('aria-expanded', 'false');
       $('stats').focus({ preventScroll: true });
       $('stats').scrollIntoView({ block: 'start' });
     }
@@ -1013,8 +1042,52 @@
   }
   for (const button of buttons) button.onclick = () => selectTool(button.dataset.tool);
   const copiedPreset = location.hash.startsWith('#copy=');
+  const firstVisit = (() => {
+    try {
+      return (
+        !m.demo &&
+        !location.hash &&
+        !location.search &&
+        !localStorage.getItem(key) &&
+        !localStorage.getItem(key + ':intro')
+      );
+    } catch {
+      return false;
+    }
+  })();
   load();
   wire();
+  if (firstVisit) {
+    $('welcome').hidden = false;
+    const dismiss = () => {
+      $('welcome').hidden = true;
+      try {
+        localStorage.setItem(key + ':intro', '1');
+      } catch {}
+    };
+    $('endWelcome').onclick = () => {
+      dismiss();
+      $('single').focus();
+    };
+    $('tryExample').onclick = () => {
+      dismiss();
+      $('trial').click();
+      queueMicrotask(() => document.activeElement?.scrollIntoView({ block: 'nearest' }));
+    };
+    $('startEmpty').onclick = () => {
+      dismiss();
+      $('create').click();
+    };
+    $('studio').addEventListener('click', (e) => {
+      if (!$('welcome').hidden && !$('welcome').contains(e.target)) dismiss();
+    });
+    $('studio').addEventListener('input', dismiss, { once: true });
+  }
+  // A skip link should work without replacing a share fragment or reloading the editor.
+  document.querySelector('.skip')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    $('main').focus();
+  });
   const resetPreferences = setupPreferences({ $, key, m, shared: () => shared });
   const validTool = (id) => (buttons.some((b) => b.dataset.tool === id) ? id : 'charts');
   let previous;

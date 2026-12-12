@@ -2,6 +2,11 @@
 <script id="meta" type="application/json">__META__</script>
 <link rel="stylesheet" href="assets/opt.css">
 <div id="studio">
+  <section id="welcome" aria-label="快速开始" hidden>
+    <div><strong>第一次回测</strong><p>试着调低股票占比，看看收益和回撤怎么变。原组合会保留。</p></div>
+    <button id="tryExample">试调副本</button><button id="startEmpty">自己选标的</button>
+    <button id="endWelcome" aria-label="关闭快速开始">×</button>
+  </section>
   <div class="toolbar">
     <div class="switch"><button id="single">自定义组合</button><button id="compare">组合对比</button></div>
     <div class="actions"><span id="saved"></span><button id="undo">撤销</button><button id="redo">恢复</button><button id="share">分享配置 ↗</button></div>
@@ -11,10 +16,10 @@
   <div id="alert" role="status"></div>
   <div id="newGuide" hidden>先添加一只 ETF，再调整比例。开启自动配平后，其余未锁定的资产会按比例分配。</div>
   <input id="url" aria-label="匿名分享链接" readonly hidden>
-  <div id="choices" hidden></div>
-  <button class="mobile" id="mobileEditor"></button>
+  <div role="group" aria-label="参与对比的组合" id="choices" hidden></div>
+  <button class="mobile" id="mobileEditor" aria-controls="editor"></button>
   <div class="desk">
-    <aside>
+    <aside id="editor" aria-label="编辑组合">
       <div class="line"><strong>编辑组合</strong><button id="create">＋ 新建组合</button></div>
       <select id="picker" aria-label="当前组合"></select>
       <div class="line"><input id="name" maxlength="32" aria-label="组合名称"><button id="copy">复制</button><button id="delete">删除</button></div>
@@ -27,7 +32,7 @@
       </details>
       <div id="balance"></div><div id="bar"></div>
       <div class="line"><label><input id="auto" type="checkbox"> 自动配平</label><button id="equal">等权</button><button id="normalize">归一化</button><button id="reset">清空</button></div>
-      <button id="add">＋ 添加 ETF</button>
+      <button id="add" aria-expanded="false" aria-controls="searchbox">＋ 添加 ETF</button>
       <section id="searchbox" hidden>
         <div class="line"><input type="search" id="search" placeholder="代码、名称或类别" aria-label="搜索 ETF"><button id="close">关闭</button></div>
         <small id="scope"></small><select id="category" aria-label="类别筛选"></select><div id="matches"></div>
@@ -38,7 +43,7 @@
     </aside>
     <section id="results">
       <div class="line"><h1 id="title"></h1><button id="trial" title="复制当前组合并进入两组对比，原权重保留">复制并对比 ↗</button><button class="mobile" id="edit">编辑 ↑</button></div>
-      <div id="periods"></div>
+      <div id="periods" role="group" aria-label="回测区间"></div>
       <div class="settings">
         <label>请求起始日<input type="date" aria-describedby="dateError" id="start"></label><label>请求截止日<input type="date" aria-describedby="dateError" id="end"></label>
         <label>基准指数<select id="benchmark"></select></label>
@@ -67,9 +72,9 @@
         <div class="chartbox">
           <div class="line"><h2 id="curveTitle">净值与回撤</h2><small id="window"></small></div>
           <div class="line chart-actions"><select id="scale" aria-label="纵轴显示"><option value="auto">自动纵轴</option><option value="growth">累计收益率</option><option value="nav">净值</option></select>
-          <button id="saveCsv">日线 CSV</button><button id="saveChart">图表 PNG</button><button id="print">打印</button></div>
-          <div id="legend"></div>
-          <div id="graph"><canvas id="curve" aria-label="共同区间净值与回撤"></canvas><div id="cursor" hidden></div><div id="tip" hidden></div></div>
+          <button id="saveCsv">日线 CSV</button><button id="saveChart">图表 PNG</button><button id="print">打印报告</button></div>
+          <div id="legend" role="group" aria-label="曲线显示与聚焦"></div>
+          <div id="graph"><canvas id="curve" tabindex="0" role="slider" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" aria-label="逐日查看走势，左右键切换交易日，Home 和 End 跳至首尾"></canvas><div id="cursor" hidden></div><div id="tip" hidden></div></div>
         </div>
         <div class="lower">
           <div><h2>收益与风险</h2><canvas id="scatter" aria-label="横轴年化波动，纵轴年化收益"></canvas></div>
