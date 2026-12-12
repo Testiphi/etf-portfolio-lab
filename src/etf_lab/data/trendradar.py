@@ -17,6 +17,7 @@ class Item:
     topic: str
     title: str
     url: str
+    day: str = ""
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,38 @@ _TOPICS = {
 }
 
 
+def daily_files(path: Path) -> list[Path]:
+    if not path.is_dir():
+        return [path]
+    files = sorted(
+        p
+        for p in path.glob("*.db")
+        if p.is_file()
+        and not p.is_symlink()
+        and re.fullmatch(r"\d{4}-\d{2}-\d{2}\.db", p.name)
+    )[-31:]
+    if not files:
+        raise ValueError("目录中没有 YYYY-MM-DD.db")
+    return files
+
+
 def read_snapshot(path: Path) -> Snapshot:
+    """Up to 31 day files. First observation wins within the imported range."""
+    files = daily_files(path)
+    entries, links, titles = [], set(), set()
+    for file in files:
+        for item in _daily(file).items:
+            title = "".join(item.title.split()).casefold()
+            if item.url in links or title in titles:
+                continue
+            links.add(item.url)
+            titles.add(title)
+            entries.append(item)
+    entries.sort(key=lambda r: (r.day, r.seen), reverse=True)
+    return Snapshot(files[-1].stem, tuple(entries[:96]))
+
+
+def _daily(path: Path) -> Snapshot:
     """读取一份 YYYY-MM-DD.db。仅接收可回溯到财经媒体原文的条目。"""
     day = dt.datetime.strptime(path.stem, "%Y-%m-%d").date().isoformat()
     items: list[Item] = []
@@ -48,7 +80,7 @@ def read_snapshot(path: Path) -> Snapshot:
         rows = db.execute("""
             SELECT first_crawl_time, platform_id, title, url FROM news_items
             WHERE platform_id IN ('cls-hot', 'wallstreetcn-hot')
-            ORDER BY first_crawl_time DESC, rank, id
+            ORDER BY replace(first_crawl_time,'-',':') DESC, rank, id
         """)
         for seen, platform, title, url in rows:
             name, pattern = _SOURCES[platform]
@@ -59,11 +91,18 @@ def read_snapshot(path: Path) -> Snapshot:
             title = " ".join(title.split())
             if title in titles:
                 continue
-            topic = next((key for key, words in _TOPICS.items() if any(w in title for w in words)), None)
+            topic = next(
+                (
+                    key
+                    for key, words in _TOPICS.items()
+                    if any(w in title for w in words)
+                ),
+                None,
+            )
             if topic:
-                items.append(Item(seen.replace("-", ":"), name, topic, title, url))
+                items.append(Item(seen.replace("-", ":"), name, topic, title, url, day))
                 titles.add(title)
                 links.add(url)
-            if len(items) == 6:
+            if len(items) == 24:
                 break
     return Snapshot(day, tuple(items))

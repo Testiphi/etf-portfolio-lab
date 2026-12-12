@@ -1,9 +1,12 @@
-<details id="events"><summary>持仓与新闻事件 · TrendRadar 历史快照</summary>
+<details id="events"><summary>市场事件与持仓</summary>
 <div class="settings">
 <label>主题检索<input type="search" id="eventSearch" placeholder="如 货币政策"></label>
 <label>标题倾向<select id="tone"><option value="">全部</option><option>偏正</option><option>偏负</option><option>中性</option></select></label>
 <label>事件后交易日<select id="horizon"><option>1</option><option selected>5</option><option>20</option></select></label>
-<label><input type="checkbox" id="matched"> 仅持仓相关</label>
+<label>事件来源<select id="kind"><option value="">全部</option><option>公告</option><option>热榜</option></select></label>
 </div>
-<p>按标题词典与主题向量检索，匹配仅表示主题重叠。日期为日库首见，下一共同交易日收盘起算。收益差不代表新闻导致的变化。</p>
-<div id="stories"></div></details>
+<div class="eventOptions"><label><input type="checkbox" id="matched"> 仅持仓相关</label><label><input type="checkbox" id="covered"> 仅完整窗口</label></div>
+<p id="eventSummary"></p>
+<div id="stories"></div><button id="showMore">再看 6 条</button>
+<p>公告采用来源当地发布日期，热榜采用日库首见日。下一共同交易日收盘起算。标题倾向和主题匹配仅供检索，事件前后表现不能说明因果。</p>
+</details>

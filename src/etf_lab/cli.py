@@ -117,7 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_site = sub.add_parser("build-site", help="生成静态站（路线 A）")
     p_site.add_argument("--out", default="docs")
     p_site.add_argument("--db", default=None)
-    p_site.add_argument("--news-db", type=Path, help="TrendRadar 的 output/news/YYYY-MM-DD.db（只读）")
+    p_site.add_argument("--news-db", type=Path, help="TrendRadar 单日日库或 output/news 目录（最多 31 日，只读）")
     p_site.set_defaults(func=cmd_build_site)
 
     p_app = sub.add_parser("app", help="启动 NiceGUI 应用（路线 C）")
