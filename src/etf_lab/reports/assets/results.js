@@ -24,6 +24,17 @@ function createResults({ $, m, esc, bp, fmt, timing }) {
       sharpe: '夏普',
       excess: '累计超额',
     };
+    const short = data.days.length < 30;
+    $('annualNote').hidden = !short;
+    $('annualNote').open = false;
+    $('tableMode').hidden = !state.compare;
+    if (short) {
+      $('extrapolation').innerHTML = table(
+        ['组合', '年化收益', '年化波动', '夏普'],
+        rows.map((r) => [label(r), fmt(r.annual), fmt(r.vol), fmt(r.sharpe, false)]),
+      );
+      for (const k of ['annual', 'vol', 'sharpe']) delete fields[k];
+    }
     if (!state.benchmark) delete fields.excess;
     const vals = (r) => Object.keys(fields).map((k) => fmt(r[k], k !== 'sharpe'));
     $('stats').innerHTML = state.compare
@@ -37,12 +48,18 @@ function createResults({ $, m, esc, bp, fmt, timing }) {
               '<div><small>' +
               Object.values(fields)[i] +
               '</small><b class="' +
-              (i === 3 ? 'warn' : i === 0 ? 'ok' : '') +
+              (Object.keys(fields)[i] === 'depth' ? 'warn' : i === 0 ? 'ok' : '') +
               '">' +
               v +
               '</b></div>',
           )
           .join('');
+    if (state.compare) {
+      for (const row of $('stats').querySelectorAll('tbody tr'))
+        Array.from(row.cells)
+          .slice(1)
+          .forEach((cell, i) => (cell.dataset.metric = Object.values(fields)[i]));
+    }
     const groups = selected.map((i) => state.list[i].rows);
     const keys = [...new Set(groups.flat().map((r) => r.key))];
     $('allocation').innerHTML = table(
@@ -78,7 +95,9 @@ function createResults({ $, m, esc, bp, fmt, timing }) {
             esc(r.name) +
             '</button><button data-focus="' +
             i +
-            '" title="单独查看">◎</button></span>',
+            '" title="单独查看此组合" aria-label="单独查看第' +
+            (i + 1) +
+            '条曲线">◎</button></span>',
         )
         .join('') + '<button>全部</button>';
     const begin = performance.now();
@@ -100,5 +119,52 @@ function createResults({ $, m, esc, bp, fmt, timing }) {
           : ':scope > button';
     $('legend').querySelector(selector)?.focus({ preventScroll: true });
   };
+  $('tableMode').onclick = () => {
+    const full = $('stats').classList.toggle('full-table');
+    $('tableMode').textContent = full ? '指标卡片' : '完整表格';
+  };
+  $('saveCsv').onclick = () => {
+    if (!latest || $('output').getAttribute('aria-busy') === 'true') return;
+    // Column positions distinguish identical names. Guard spreadsheet formula prefixes.
+    const text = (s) => '"' + s.replace(/^[\s=+\-@]+/, "'$&").replaceAll('"', '""') + '"';
+    const header = [
+      '日期',
+      ...latest.rows.flatMap((r, i) =>
+        ['净值', '回撤'].map((k) => text(i + 1 + ' ' + r.name + ' ' + k)),
+      ),
+    ];
+    const lines = latest.days.map((day, i) =>
+      [day, ...latest.rows.flatMap((r) => [r.nav[i], r.dd[i]])].join(','),
+    );
+    Workspace.download(
+      new Blob(['\ufeff' + [header.join(','), ...lines].join('\r\n')], {
+        type: 'text/csv;charset=utf-8',
+      }),
+      'ETF-Lab.csv',
+    );
+  };
+  $('saveChart').onclick = () => {
+    if (!latest || $('output').getAttribute('aria-busy') === 'true') return;
+    const canvas = document.createElement('canvas'),
+      source = $('curve'),
+      ctx = canvas.getContext('2d');
+    const shown = latest.rows.filter((_, i) => mask[i]);
+    canvas.width = Math.max(600, source.width);
+    canvas.height = source.height + 70 + shown.length * 25;
+    ctx.fillStyle = '#101925';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'white';
+    ctx.font = '16px sans-serif';
+    ctx.fillText($('curveTitle').textContent + '  ·  ' + $('window').textContent, 16, 26);
+    shown.forEach((r, i) => {
+      ctx.fillStyle = r.color;
+      ctx.fillText('● ' + r.name, 16, 55 + i * 25, canvas.width - 32);
+    });
+    ctx.drawImage(source, (canvas.width - source.width) / 2, canvas.height - source.height);
+    canvas.toBlob((blob) => {
+      if (blob) Workspace.download(blob, 'ETF-Lab.png');
+    });
+  };
+  $('print').onclick = () => window.print();
   return display;
 }

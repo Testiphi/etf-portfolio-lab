@@ -17,14 +17,19 @@ const Charts = (() => {
     c.font = '11px Segoe UI, sans-serif';
     return { c, w, h };
   }
-  function axis(c, w, values, y, h, percent) {
-    let low = 0,
-      high = 0;
+  function axis(c, w, values, y, h, percent, fit = false, growth = false) {
+    let low = fit ? Infinity : 0,
+      high = fit ? -Infinity : 0;
     for (const arr of values)
       for (const v of arr) {
         low = Math.min(low, v);
         high = Math.max(high, v);
       }
+    if (fit) {
+      const padding = Math.max(0.0001, (high - low) * 0.09);
+      low -= padding;
+      high += padding;
+    }
     if (low === high) low = high - 0.01;
     const scale = (v) => y + (h * (high - v)) / (high - low);
     c.textAlign = 'right';
@@ -33,7 +38,15 @@ const Charts = (() => {
       const t = low + ((high - low) * i) / n,
         py = scale(t);
       c.fillStyle = '#a1b4cc';
-      c.fillText(percent ? (100 * t).toFixed(1) + '%' : t.toFixed(2), 49, py + 4);
+      c.fillText(
+        growth
+          ? ((t - 1) * 100).toFixed(high - low < 0.01 ? 2 : 1) + '%'
+          : percent
+            ? (100 * t).toFixed(1) + '%'
+            : t.toFixed(high - low < 0.02 ? 4 : 2),
+        49,
+        py + 4,
+      );
       c.fillStyle = '#273548';
       c.fillRect(56, py, w - 64, 1);
     }
@@ -46,6 +59,9 @@ const Charts = (() => {
       { c, w, h } = surface('curve');
     const shown = rows.filter((_, i) => visible[i]);
     xAt = (i) => 56 + (i * (w - 66)) / (days.length - 1);
+    const scale = el('scale').value;
+    const growth = scale === 'growth' || (scale === 'auto' && days.length < 120);
+    el('curveTitle').textContent = growth ? '累计收益与回撤' : '净值与回撤';
     for (const key of ['nav', 'dd']) {
       const y = axis(
         c,
@@ -54,6 +70,8 @@ const Charts = (() => {
         key === 'nav' ? 12 : 220,
         key === 'nav' ? 178 : 68,
         key === 'dd',
+        key === 'nav',
+        growth && key === 'nav',
       );
       for (const r of shown) {
         c.beginPath();
@@ -62,7 +80,7 @@ const Charts = (() => {
         c.setLineDash(r.ref ? [5, 4] : []);
         r[key].forEach((v, i) => c.lineTo(xAt(i), y(v)));
         c.stroke();
-        if (shown.length === 1) {
+        if (shown.length === 1 && key === 'dd') {
           c.lineTo(w - 10, y(0));
           c.lineTo(56, y(0));
           c.fillStyle = r.color + '18';
@@ -77,7 +95,7 @@ const Charts = (() => {
       c.textAlign = i === 0 ? 'left' : i === n ? 'right' : 'center';
       c.fillText(days[j], xAt(j), 312);
     }
-    drawRisk(shown);
+    drawRisk(days.length < 30 ? [] : shown);
   }
   function drawRisk(shown) {
     const { c, w } = surface('scatter');
@@ -125,12 +143,20 @@ const Charts = (() => {
     );
     const tip = el('tip'),
       x = xAt(i);
-    tip.textContent = model.days[i] + ' · 净值 / 回撤';
+    const growth =
+      el('scale').value === 'growth' || (el('scale').value === 'auto' && model.days.length < 120);
+    tip.textContent = model.days[i] + (growth ? ' · 累计收益 / 回撤' : ' · 净值 / 回撤');
     model.rows.forEach((r, j) => {
       if (!visible[j]) return;
       const div = document.createElement('div');
       div.style.color = r.color;
-      div.textContent = r.name + '  ' + r.nav[i].toFixed(3) + ' / ' + (100 * r.dd[i]).toFixed(2) + '%';
+      div.textContent =
+        r.name +
+        '  ' +
+        (growth ? ((r.nav[i] - 1) * 100).toFixed(2) + '%' : r.nav[i].toFixed(4)) +
+        ' / ' +
+        (100 * r.dd[i]).toFixed(2) +
+        '%';
       tip.append(div);
     });
     el('cursor').style.left = x + 'px';
@@ -138,6 +164,7 @@ const Charts = (() => {
     tip.style.right = x > e.target.clientWidth / 2 ? 'auto' : '0';
     tip.hidden = el('cursor').hidden = false;
   };
+  el('scale').onchange = redraw;
   new ResizeObserver(redraw).observe(el('graph'));
   return {
     draw(data, mask) {

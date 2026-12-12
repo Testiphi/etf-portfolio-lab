@@ -225,6 +225,8 @@
   }
   function render() {
     $('studio').classList.toggle('comparing', state.compare);
+    $('dateError').textContent = '';
+    for (const id of ['start', 'end']) $(id).removeAttribute('aria-invalid');
     $('share').disabled = false;
     $('trial').hidden = state.compare || !active().rows.length;
     $('newGuide').hidden = active().rows.length > 0;
@@ -595,13 +597,26 @@
           $('output').hidden = true;
           $('quick').textContent = '';
           $('coverage').textContent = '';
-          return report('请填写有效日期，起始日不能晚于截止日。');
+          $('dateError').textContent = '请填写有效日期，起始日不能晚于截止日。';
+          $(id).setAttribute('aria-invalid', 'true');
+          return;
         }
         change(() => Object.assign(state, { period: 'custom', start: a, end: b }));
       };
     $('jump').onclick = () => {
       $('studio').classList.remove('expanded');
       $('results').scrollIntoView();
+      $('results').querySelector('button:not([hidden])')?.focus({ preventScroll: true });
+    };
+    $('backToStudy').onclick = () => {
+      const i = state.list.findIndex((p) => p.id === originalStudy);
+      if (i < 0) return;
+      change(() => {
+        state.compare = false;
+        choose(i);
+        selectTool('research');
+      });
+      queueMicrotask(() => $('research').scrollIntoView());
     };
     $('edit').onclick = () => {
       $('studio').classList.add('expanded');
@@ -657,6 +672,7 @@
     $('url').hidden = true;
     if ($('share').disabled) return;
     $('difference').hidden = true;
+    $('applied').hidden = true;
     const invalid = ids().find((i) => P.sum(state.list[i].rows) !== 10000);
     if (invalid !== undefined) {
       $('output').hidden = true;
@@ -721,6 +737,13 @@
         r.name += ' · ' + (ids()[j] + 1);
     });
     display(result, state, ids());
+    if (jumpAfterApply) {
+      jumpAfterApply = false;
+      $('applied').hidden = false;
+      $('studio').classList.remove('expanded');
+      $('stats').focus({ preventScroll: true });
+      $('stats').scrollIntoView({ block: 'start' });
+    }
     if (state.compare && ids().length === 2) {
       const [a, b] = result.rows;
       const equal = a.nav.every((v, i) => Math.abs(v - b.nav[i]) < 1e-12);
@@ -797,6 +820,8 @@
     };
     document.head.append(script);
   }
+  let jumpAfterApply = false,
+    originalStudy;
   let researchId = 0,
     researchCallback;
   const invalidate = setupResearch({
@@ -824,6 +849,8 @@
     },
     apply(p) {
       if (state.list.length >= 16) return report('组合已满，请先删除一项。');
+      originalStudy = state.list[state.active].id;
+      jumpAfterApply = true;
       change(() => {
         const base = state.active;
         state.active = state.list.push(fresh(p)) - 1;

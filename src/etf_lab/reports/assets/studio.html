@@ -8,7 +8,7 @@
   </div>
   <details id="health"><summary><span id="freshness"></span><span class="qualityLink">核验明细</span></summary><div id="dataDates"></div><p id="lagNote"></p><p id="indexLag"></p><p id="revisions"></p><div style="overflow:auto" id="healthTable"></div><p>缺口按上市后至快照末日的行情日期并集统计，不含全库同步缺报。校验为未复权收盘价与搜狐的交叉检查，限表内所示日期。历史数据和前复权口径另行审计。</p></details>
   <div id="syncNote" role="status" hidden><span></span> <button id="reloadLocal">刷新组合</button></div>
-      <div id="alert" role="status"></div>
+  <div id="alert" role="status"></div>
   <div id="newGuide" hidden>先添加一只 ETF，再调整比例。开启自动配平后，其余未锁定的资产会按比例分配。</div>
   <input id="url" aria-label="匿名分享链接" readonly hidden>
   <div id="choices" hidden></div>
@@ -34,21 +34,23 @@
       </section>
       <div id="holdings"></div>
       <details><summary>从示例复制</summary><label><input type="checkbox" id="keepWindow"> 沿用当前区间、基准与调仓规则</label><div id="samples"></div></details>
-      <small id="quick" class="mobile"></small>
-      <button class="mobile" id="jump">查看回测 ↓</button>
+      <div id="dock"><small id="quick"></small><button id="jump">查看回测 ↓</button></div>
     </aside>
     <section id="results">
       <div class="line"><h1 id="title"></h1><button id="trial" title="复制当前组合并进入两组对比，原权重保留">复制并对比 ↗</button><button class="mobile" id="edit">编辑 ↑</button></div>
       <div id="periods"></div>
       <div class="settings">
-        <label>请求起始日<input type="date" id="start"></label><label>请求截止日<input type="date" id="end"></label>
+        <label>请求起始日<input type="date" aria-describedby="dateError" id="start"></label><label>请求截止日<input type="date" aria-describedby="dateError" id="end"></label>
         <label>基准指数<select id="benchmark"></select></label>
         <label>再平衡<select id="policy"><option value="daily">每日</option><option value="never">买入持有</option></select></label>
       </div>
-      <p id="coverage"></p>
+      <p role="alert" id="dateError"></p><p id="coverage"></p>
       <div id="message" role="status">正在读取历史行情…</div>
       <div id="output" hidden>
-        <div id="stats"></div>
+        <div id="stats" tabindex="-1"></div>
+        <button id="tableMode" hidden>完整表格</button>
+        <details id="annualNote" hidden><summary>查看短样本年化估算</summary><p>年化值是按短期表现外推的结果，容易放大单日波动。波动率与夏普也可能不稳定。</p><div id="extrapolation"></div></details>
+        <div id="applied" hidden>当前是首期权重的静态回测，含训练期，不代表滚动样本外收益。<button id="backToStudy">返回原组合重新验证</button></div>
         <p id="difference" hidden></p>
         <nav id="tools" aria-label="研究视图">
           <button data-tool="charts">走势</button>
@@ -63,7 +65,9 @@
         __CHAIN__
         <section id="charts">
         <div class="chartbox">
-          <div class="line"><h2>净值与回撤</h2><small id="window"></small></div>
+          <div class="line"><h2 id="curveTitle">净值与回撤</h2><small id="window"></small></div>
+          <div class="line chart-actions"><select id="scale" aria-label="纵轴显示"><option value="auto">自动纵轴</option><option value="growth">累计收益率</option><option value="nav">净值</option></select>
+          <button id="saveCsv">日线 CSV</button><button id="saveChart">图表 PNG</button><button id="print">打印</button></div>
           <div id="legend"></div>
           <div id="graph"><canvas id="curve" aria-label="共同区间净值与回撤"></canvas><div id="cursor" hidden></div><div id="tip" hidden></div></div>
         </div>
