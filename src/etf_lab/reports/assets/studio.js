@@ -290,17 +290,28 @@
     schedule();
   }
   function search() {
-    const q = $('search').value.trim().toLowerCase();
+    const normalize = (x) => x.toLowerCase().replace(/[\s-]/g, '');
+    const q = normalize($('search').value);
+    const aliases = m.aliases || {};
+    const all = Object.entries(m.funds).filter(([k, [n, c]]) =>
+      [k, n, c, ...(m.demo ? [] : (aliases[k] || '').split(' '))].some((x) => normalize(x).includes(q)),
+    );
+    const filtered = all.filter(([, [, c]]) => !$('category').value || $('category').value === c);
+    const candidates = filtered.filter(([k]) => !active().rows.some((r) => r.key === k));
+    $('scope').textContent =
+      '可选范围 ' +
+      Object.keys(m.funds).length +
+      ' 只 · 匹配 ' +
+      filtered.length +
+      ' 只 · 已添加 ' +
+      (filtered.length - candidates.length) +
+      ' 只';
     $('matches').innerHTML =
-      Object.entries(m.funds)
-        .filter(
-          ([k, [n, c]]) =>
-            (!$('category').value || c === $('category').value) &&
-            (k + n + c).toLowerCase().includes(q) &&
-            !active().rows.some((r) => r.key === k),
-        )
-        .map(
-          ([k, [n, c]]) =>
+      candidates
+        .map(([k, [n, c]]) => {
+          const dates = m.health?.find((row) => row[0] === k);
+          const span = dates ? ' · ' + dates[1] + ' 至 ' + dates[2] : '';
+          return (
             '<button data-symbol="' +
             k +
             '">' +
@@ -308,10 +319,16 @@
             ' ' +
             esc(n) +
             '<br><small>' +
-            esc(c) +
-            '</small></button>',
-        )
-        .join('') || '没有其他匹配标的';
+            esc(c + span) +
+            '</small></button>'
+          );
+        })
+        .join('') ||
+      (!all.length
+        ? '当前数据未收录匹配标的。清空搜索可查看支持列表。'
+        : !filtered.length
+          ? '当前类别无匹配，请切换至全部类别。'
+          : '匹配的标的已添加，请在持仓中调整。');
   }
   function openSearch(index = null) {
     replacing = index;
@@ -454,6 +471,8 @@
     $('acceptReset').onclick = () =>
       change(() => {
         state = P.seed(m);
+        resetPreferences();
+        selectTool('charts');
         state.list.forEach((p) => (p.id = W.uid()));
       });
     $('mobileEditor').onclick = () => $('studio').classList.toggle('expanded');
@@ -500,7 +519,12 @@
     $('create').onclick = () => {
       if (state.list.length === 16) return report('已达到 16 组上限。');
       $('studio').classList.add('expanded');
+      const comparing = state.compare;
       append({ name: '新组合 ' + (state.list.length + 1), rows: [] });
+      if (!comparing) {
+        state.benchmark = $('defaultBenchmark').value;
+        state.policy = $('defaultPolicy').value;
+      }
       queueMicrotask(() => openSearch());
     };
     $('copy').onclick = () =>
@@ -584,7 +608,7 @@
     for (const id of ['policy', 'benchmark'])
       $(id).onchange = (e) => change(() => (state[id] = e.target.value));
     for (const id of ['start', 'end'])
-      $(id).onchange = () => {
+      $(id).oninput = $(id).onchange = () => {
         const a = $('start').value,
           b = $('end').value;
         if (!a || !b || a > b || a.length !== 10 || b.length !== 10) {
@@ -601,12 +625,15 @@
           $(id).setAttribute('aria-invalid', 'true');
           return;
         }
+        if (!$('share').disabled && state.period === 'custom' && state.start === a && state.end === b)
+          return;
         change(() => Object.assign(state, { period: 'custom', start: a, end: b }));
       };
     $('jump').onclick = () => {
       $('studio').classList.remove('expanded');
       $('results').scrollIntoView();
-      $('results').querySelector('button:not([hidden])')?.focus({ preventScroll: true });
+      $('results').setAttribute('tabindex', '-1');
+      $('results').focus({ preventScroll: true });
     };
     $('extend').onclick = () => $('periods').querySelector('[data-period="36"]').click();
     $('backToStudy').onclick = () => {
@@ -622,6 +649,7 @@
     $('edit').onclick = () => {
       $('studio').classList.add('expanded');
       $('picker').focus();
+      $('picker').scrollIntoView({ block: 'center' });
     };
     $('share').hidden = !!m.demo;
     $('share').onclick = async () => {
@@ -732,7 +760,10 @@
     $('output').hidden = !!result.error;
     $('message').textContent = result.error || '';
     $('coverage').textContent = result.range ? '共同可用 ' + result.range.join(' 至 ') : '';
-    if (result.error) return;
+    if (result.error) {
+      jumpAfterApply = false;
+      return;
+    }
     const days = result.days,
       span = days[0] + ' 至 ' + days.at(-1);
     $('coverage').textContent +=
@@ -957,7 +988,12 @@
   }
   const buttons = [...$('tools').querySelectorAll('[data-tool]')];
   if (!m.demo) $('eventCount').textContent = m.events.length;
-  function selectTool(id) {
+  function selectTool(id, push = true) {
+    if (push && history.state?.tool !== id) history.pushState({ tool: id }, '');
+    if (!shared)
+      try {
+        sessionStorage.setItem(key + ':tool', id);
+      } catch {}
     for (const button of buttons) {
       const pane = $(button.dataset.tool),
         visible = pane.id === id;
@@ -973,10 +1009,23 @@
     }
   }
   for (const button of buttons) button.onclick = () => selectTool(button.dataset.tool);
-  const initialView = new URLSearchParams(location.search).get('view');
-  selectTool(buttons.some((b) => b.dataset.tool === initialView) ? initialView : 'charts');
+  const copiedPreset = location.hash.startsWith('#copy=');
   load();
   wire();
+  const resetPreferences = setupPreferences({ $, key, m, shared });
+  const validTool = (id) => (buttons.some((b) => b.dataset.tool === id) ? id : 'charts');
+  let previous;
+  try {
+    previous = sessionStorage.getItem(key + ':tool');
+  } catch {}
+  const initialView = validTool(
+    history.state?.tool ||
+      new URLSearchParams(location.search).get('view') ||
+      (shared || copiedPreset ? 'charts' : previous),
+  );
+  history.replaceState({ tool: initialView }, '');
+  selectTool(initialView, false);
+  window.addEventListener('popstate', (event) => selectTool(validTool(event.state?.tool), false));
   render();
   // A same-document share link should not silently leave the previous editor visible.
   window.addEventListener('hashchange', () => location.reload());

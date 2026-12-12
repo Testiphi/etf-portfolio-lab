@@ -80,7 +80,14 @@ function setupEvents({ $, m, esc, fmt }) {
           (!$('kind').value || e.kind === $('kind').value) &&
           (!$('covered').checked || e.impact),
       )
-      .sort((a, b) => b.score - a.score || b.date.localeCompare(a.date));
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          ($('eventSort').value === 'related'
+            ? Number(!!b.match.length) - Number(!!a.match.length)
+            : 0) ||
+          b.date.localeCompare(a.date),
+      );
     $('eventSummary').textContent =
       records.length +
       ' 条 · ' +
@@ -129,7 +136,7 @@ function setupEvents({ $, m, esc, fmt }) {
         .join('') || '<p>没有匹配事件，请修改关键词或筛选条件。</p>';
     $('showMore').hidden = records.length <= limit;
   }
-  for (const id of ['eventSearch', 'tone', 'matched', 'horizon', 'kind', 'covered'])
+  for (const id of ['eventSearch', 'tone', 'matched', 'horizon', 'kind', 'covered', 'eventSort'])
     $(id).oninput = () => {
       limit = 6;
       render();

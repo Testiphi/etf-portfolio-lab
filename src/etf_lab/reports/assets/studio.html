@@ -30,7 +30,7 @@
       <button id="add">＋ 添加 ETF</button>
       <section id="searchbox" hidden>
         <div class="line"><input type="search" id="search" placeholder="代码、名称或类别" aria-label="搜索 ETF"><button id="close">关闭</button></div>
-        <select id="category" aria-label="类别筛选"></select><div id="matches"></div>
+        <small id="scope"></small><select id="category" aria-label="类别筛选"></select><div id="matches"></div>
       </section>
       <div id="holdings"></div>
       <details><summary>从示例复制</summary><label><input type="checkbox" id="keepWindow"> 沿用当前区间、基准与调仓规则</label><div id="samples"></div></details>
@@ -79,12 +79,17 @@
       </div>
       <details><summary>计算口径与使用范围</summary>
       <p id="method"></p>__METRICS__<p>仅作历史研究。定投、归因与衍生品实验见<a href="index.html">原始示例报告</a>，示例不随此处的配置变化。</p></details>
+      <details id="preferences"><summary>工作台偏好</summary>
+      <p>选择新建组合的默认基准和再平衡方式。示例复现与分享链接使用各自的条件。</p>
+      <div class="settings"><label>默认基准<select id="defaultBenchmark"></select></label><label>默认再平衡<select id="defaultPolicy"></select></label>
+      <label>默认纵轴<select id="defaultScale"></select></label><label>手机对比<select id="defaultTable"><option value="cards">指标卡片</option><option value="table">完整表格</option></select></label></div>
+      <small id="preferenceStatus" role="status"></small></details>
       <button id="defaults" aria-expanded="false" aria-controls="confirmReset">恢复初始示例</button>
-      <div id="confirmReset" hidden>这会替换本机当前的全部组合。刷新前可撤销。
+      <div id="confirmReset" hidden>这会重置组合和偏好。刷新前可撤销组合变更。
         <button id="cancelReset">取消</button> <button id="acceptReset">恢复全部示例</button>
       </div>
     </section>
   </div>
 </div>
-<script src="assets/engine.js"></script><script src="assets/portfolio.js"></script><script src="assets/workspace.js"></script>
+<script src="assets/engine.js"></script><script src="assets/portfolio.js"></script><script src="assets/workspace.js"></script><script src="assets/preferences.js"></script>
 <script src="assets/plots.js"></script><script src="assets/results.js"></script><script src="assets/optimizer.js"></script><script src="assets/walk.js"></script><script src="assets/research.js"></script><script src="assets/events.js"></script><script src="assets/exposure.js"></script><script src="assets/chain.js"></script><script src="assets/studio.js"></script>

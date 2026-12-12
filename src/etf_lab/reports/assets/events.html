@@ -5,7 +5,7 @@
 <label>事件后交易日<select id="horizon"><option>1</option><option selected>5</option><option>20</option></select></label>
 <label>事件来源<select id="kind"><option value="">全部</option><option>公告</option><option>热榜</option></select></label>
 </div>
-<div class="eventOptions"><label><input type="checkbox" id="matched"> 仅持仓相关</label><label><input type="checkbox" id="covered"> 仅完整窗口</label></div>
+<div class="eventOptions"><label>排序 <select id="eventSort"><option value="related">持仓优先</option><option value="recent">最新优先</option></select></label><label><input type="checkbox" id="matched"> 仅持仓相关</label><label><input type="checkbox" id="covered"> 仅完整窗口</label></div>
 <p id="eventSummary"></p>
 <div id="stories"></div><button id="showMore">再看 6 条</button>
 <p>公告采用来源当地发布日期，热榜采用日库首见日。下一共同交易日收盘起算。标题倾向和主题匹配仅供检索，事件前后表现不能说明因果。</p>

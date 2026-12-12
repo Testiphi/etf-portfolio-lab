@@ -358,6 +358,10 @@
   .desk aside {
     position: static;
     max-height: none;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
   #studio .mobile {
     display: block;
@@ -990,6 +994,10 @@
   }
 }
 @media (max-width: 900px) {
+  #studio aside > * {
+    min-width: 0;
+    scroll-margin-bottom: 70px;
+  }
   #studio #dock {
     display: flex;
     align-items: center;

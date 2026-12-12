@@ -21,6 +21,7 @@ JS = (
     "engine",
     "portfolio",
     "workspace",
+    "preferences",
     "plots",
     "results",
     "optimizer",
