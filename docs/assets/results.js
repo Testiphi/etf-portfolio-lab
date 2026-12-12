@@ -10,6 +10,7 @@ function createResults({ $, m, esc, bp, fmt, timing }) {
     rows.map((row) => '<tr>' + row.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('') +
     '</tbody></table>';
   const label = (r) => '<span style="color:' + r.color + '">' + esc(r.name) + '</span>';
+  const preparePrint = setupPrint($, m, esc, table);
   function display(data, state, selected) {
     latest = data;
     const signature = selected.join(',') + '|' + state.benchmark;
@@ -78,6 +79,7 @@ function createResults({ $, m, esc, bp, fmt, timing }) {
       ]),
     );
     if (mask.length !== rows.length) mask = rows.map(() => true);
+    preparePrint(data, state.policy, Boolean(state.benchmark), Object.values(fields), rows.map(vals));
     legend();
   }
   function legend() {

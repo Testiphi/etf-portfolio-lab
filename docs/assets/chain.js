@@ -3,9 +3,7 @@
     return term.options
       .filter(
         (r) =>
-          r.iv != null &&
-          (!liquid || r.volume > 0) &&
-          r.side === (r.strike >= term.forward ? 'C' : 'P'),
+          r.iv != null && (!liquid || r.volume > 0) && r.side === (r.strike >= term.forward ? 'C' : 'P'),
       )
       .map((r) => [r.strike / term.forward, r.iv])
       .sort((a, b) => a[0] - b[0]);
@@ -24,17 +22,12 @@
 
 function setupChain({ $, m, fmt, esc }) {
   const data = m.chain;
-  $('sourceDay').href=data.source;
+  $('sourceDay').href = data.source;
   const table = (columns, rows) =>
     '<table><thead><tr>' +
     columns.map((x) => '<th>' + x + '</th>').join('') +
     '</tr></thead><tbody>' +
-    rows
-      .map(
-        (row) =>
-          '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>',
-      )
-      .join('') +
+    rows.map((row) => '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') +
     '</tbody></table>';
   const num = (v, n = 2) => (v == null ? '—' : v.toFixed(n));
   const all = data.terms.flatMap((t) => t.options);
@@ -49,22 +42,11 @@ function setupChain({ $, m, fmt, esc }) {
     ' · IV 无解 ' +
     all.filter((r) => r.iv == null).length;
   $('chainNote').textContent =
-    '模型假设 · 连续年利率 ' +
-    fmt(data.rate) +
-    '，ACT/365。缺失 IV 和敏感性显示为 —。';
-  $('expiry').innerHTML = data.terms
-    .map((t) => '<option>' + esc(t.month) + '</option>')
-    .join('');
+    '模型假设 · 连续年利率 ' + fmt(data.rate) + '，ACT/365。缺失 IV 和敏感性显示为 —。';
+  $('expiry').innerHTML = data.terms.map((t) => '<option>' + esc(t.month) + '</option>').join('');
   $('futuresGrid').innerHTML = table(
     ['合约', '收盘', '结算', '基差', '成交量', '持仓量'],
-    data.futures.map((r) => [
-      r.code,
-      r.close,
-      r.settle,
-      num(r.basis),
-      r.volume,
-      r.oi,
-    ]),
+    data.futures.map((r) => [r.code, r.close, r.settle, num(r.basis), r.volume, r.oi]),
   );
   function draw() {
     const term = data.terms.find((t) => t.month === $('expiry').value);
@@ -77,26 +59,10 @@ function setupChain({ $, m, fmt, esc }) {
         String(r.strike).includes($('strike').value.trim()),
     );
     $('termInfo').textContent =
-      '估计到期 ' +
-      term.end +
-      ' · 平价远期 ' +
-      num(term.forward) +
-      ' · ' +
-      rows.length +
-      ' 条记录';
+      '估计到期 ' + term.end + ' · 平价远期 ' + num(term.forward) + ' · ' + rows.length + ' 条记录';
     $('chainRows').innerHTML = rows.length
       ? table(
-          [
-            '合约',
-            '结算',
-            '成交量',
-            '持仓量',
-            'IV',
-            'Delta',
-            'Gamma',
-            'Vega',
-            'Theta',
-          ],
+          ['合约', '结算', '成交量', '持仓量', 'IV', 'Delta', 'Gamma', 'Vega', 'Theta'],
           rows.map((r) => [
             r.code,
             r.settle,
@@ -114,9 +80,7 @@ function setupChain({ $, m, fmt, esc }) {
   function heat() {
     const ticks = [0.85, 0.9, 0.95, 0.975, 1, 1.025, 1.05, 1.1, 1.15];
     const points = data.terms.map((t) => Surface.smile(t, $('liquid').value));
-    const values = points.map((p) =>
-      ticks.map((x) => Surface.interpolate(p, x)),
-    );
+    const values = points.map((p) => ticks.map((x) => Surface.interpolate(p, x)));
     const max = Math.max(0.01, ...values.flat().filter(Boolean));
     $('surface').innerHTML = table(
       ['到期月', ...ticks.map((x) => +(x * 100).toFixed(1) + '%')],
@@ -128,9 +92,11 @@ function setupChain({ $, m, fmt, esc }) {
         values[i].forEach((v, j) => {
           if (v == null) return;
           const cell = tr.children[j + 1];
-          cell.style.background =
-            'rgba(65,221,190,' + (0.1 + (0.82 * v) / max) + ')';
-          if (v / max > 0.52) cell.style.color = '#08131e';
+          // Keep the intermediate shades clear of the low-contrast band.
+          const t = v / max;
+          const alpha = t < 0.5 ? 0.08 + 0.6 * t : 0.68 + 0.56 * (t - 0.5);
+          cell.style.background = 'rgba(65,221,190,' + alpha + ')';
+          cell.style.color = t < 0.5 ? '#fff' : '#06141b';
         }),
       );
   }

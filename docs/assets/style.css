@@ -214,3 +214,8 @@ footer.container { gap:10px; flex-wrap:wrap; border-top:1px solid var(--line); p
   .lab-link {padding:5px;font-size:12px}
 }
 @media(max-width:370px){.site-header nav{font-size:12px;gap:8px}}
+
+.skip {position:fixed;left:14px;top:10px;z-index:99;transform:translateY(-160%);background:var(--panel);padding:10px 14px;border-radius:8px}
+.skip:focus {transform:none}
+p a {text-decoration:underline;text-underline-offset:3px}
+@media print { .skip {display:none} }

@@ -59,6 +59,8 @@ const Charts = (() => {
       { c, w, h } = surface('curve');
     const shown = rows.filter((_, i) => visible[i]);
     xAt = (i) => 56 + (i * (w - 66)) / (days.length - 1);
+    curve.setAttribute('aria-valuemax', days.length);
+    inspect(position, document.activeElement === curve);
     const scale = el('scale').value;
     const growth = scale === 'growth' || (scale === 'auto' && days.length < 120);
     el('curveTitle').textContent = growth ? '累计收益与回撤' : '净值与回撤';
@@ -131,8 +133,29 @@ const Charts = (() => {
   function hideTip() {
     el('tip').hidden = el('cursor').hidden = true;
   }
-  el('curve').onpointerleave = hideTip;
-  el('curve').onpointermove = (e) => {
+  const curve = el('curve');
+  let position = 0;
+  curve.onblur = curve.onpointerleave = hideTip;
+  curve.onfocus = () => model && inspect(position);
+  curve.onkeydown = (e) => {
+    if (!model) return;
+    if (e.key === 'Escape') return hideTip();
+    const last = model.days.length - 1;
+    const next = {
+      ArrowLeft: position - 1,
+      ArrowDown: position - 1,
+      ArrowRight: position + 1,
+      ArrowUp: position + 1,
+      PageUp: position + 20,
+      PageDown: position - 20,
+      Home: 0,
+      End: last,
+    }[e.key];
+    if (!Number.isInteger(next)) return;
+    e.preventDefault();
+    inspect(Math.max(0, Math.min(last, next)));
+  };
+  curve.onpointerdown = curve.onpointermove = (e) => {
     if (!model) return;
     const i = Math.max(
       0,
@@ -141,6 +164,10 @@ const Charts = (() => {
         Math.round(((e.offsetX - 56) / (e.target.clientWidth - 66)) * (model.days.length - 1)),
       ),
     );
+    inspect(i);
+  };
+  function inspect(i, show = true) {
+    position = i;
     const tip = el('tip'),
       x = xAt(i);
     const growth =
@@ -160,14 +187,17 @@ const Charts = (() => {
       tip.append(div);
     });
     el('cursor').style.left = x + 'px';
-    tip.style.left = x > e.target.clientWidth / 2 ? '0' : 'auto';
-    tip.style.right = x > e.target.clientWidth / 2 ? 'auto' : '0';
-    tip.hidden = el('cursor').hidden = false;
-  };
+    tip.style.left = x > curve.clientWidth / 2 ? '0' : 'auto';
+    tip.style.right = x > curve.clientWidth / 2 ? 'auto' : '0';
+    curve.setAttribute('aria-valuenow', i + 1);
+    curve.setAttribute('aria-valuetext', Array.from(tip.childNodes, (n) => n.textContent).join('，'));
+    tip.hidden = el('cursor').hidden = !show;
+  }
   el('scale').onchange = redraw;
   new ResizeObserver(redraw).observe(el('graph'));
   return {
     draw(data, mask) {
+      if (model !== data) position = data.days.length - 1;
       model = data;
       visible = mask;
       redraw();
