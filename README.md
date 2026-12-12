@@ -1,10 +1,12 @@
 # ETF Portfolio Lab · ETF 组合实验室
 
-**v0.7 浏览器工作台**支持 14 只 ETF、6 个基准和最多 4 组同期回测。打开下载目录中的 [docs/lab.html](docs/lab.html) 即可使用，无需安装 Python 或注册。在线地址以 GitHub Pages 实际部署版本为准。
+**v0.8 浏览器工作台**支持 14 只 ETF、6 个基准和最多 4 组同期回测。打开下载目录中的 [docs/lab.html](docs/lab.html) 即可使用，无需安装 Python 或注册。在线地址以 GitHub Pages 实际部署版本为准。
 
-[示例报告](docs/index.html) · [在线站点](https://testiphi.github.io/etf-portfolio-lab/) · [架构](ARCHITECTURE.md) · [验收与性能](ACCEPTANCE-v0.7.md) · [构建清单](docs/build-manifest.json)
+[示例报告](docs/index.html) · [在线站点](https://testiphi.github.io/etf-portfolio-lab/) · [架构](ARCHITECTURE.md) · [验收与性能](ACCEPTANCE-v0.8.md) · [构建清单](docs/build-manifest.json)
 
-![浏览器组合编辑与历史回测](assets/v07/editor.png)
+**本地版本行情截至 2026-12-11**，14 只 ETF 各新增 47 个交易日。核验针对新增未复权收盘价。基金净值、利率、汇率、持仓和衍生品快照仍截至 2026-09-30。[逐只核验明细](assets/v08/audit.png)
+
+![浏览器组合编辑与历史回测](assets/v08/editor.png)
 
 ### 第一次使用
 
@@ -14,28 +16,28 @@
 
 组合保存在当前浏览器，最多 16 组。单页内可撤销或恢复最近 50 次编辑。「分享配置」只带代码、比例、策略、基准和日期参数。链接接收者能看到这些内容。预览不会覆盖本地组合。通过文件打开时，部分浏览器会限制存储，生成的公开链接需在对应版本上线后使用。
 
-[桌面对比](assets/v07/compare.png) · [手机编辑](assets/v07/phone.png) · [手机对比](assets/v07/phone-compare.png)
+[桌面对比](assets/v08/compare.png) · [手机编辑](assets/v08/phone.png) · [手机对比](assets/v08/phone-compare.png)
 
 ## 多源研究
 
 | 入口 | 数据与用途 |
 |---|---|
 | 行情质量 | 14 只 ETF 的首尾日期、有效日和缺口。私有 Tracker 数据仅在本地核验 |
-| [持仓与新闻事件](assets/v07/events-1440.png) | 主题检索、标题倾向和首见之后 1、5、20 个共同交易日的收益差 |
-| [持仓穿透与压力测试](assets/v07/risk-1440.png) | 合并 8 只权益 ETF 披露的前十股票，修改资产冲击假设，查看当前目标权重下的贡献 |
+| [持仓与新闻事件](assets/v08/events-1440.png) | 18 条公告和 4 条历史热榜，筛选持仓、来源与完整事件窗口 |
+| [持仓穿透与压力测试](assets/v08/risk-1440.png) | 合并 8 只权益 ETF 披露的前十股票，修改资产冲击假设，查看当前目标权重下的贡献 |
 | 美国指数与汇率归因 | 选择跨境或科技增强组合，查看 513100 / 513500 的固定窗口双因子回归和汇率分解 |
-| [股指期货与期权链](assets/v07/chain-1440.png) | 2026-09-30 中金所 IF 基差、IO 结算价、隐含波动率曲面和敏感性 |
+| [股指期货与期权链](assets/v08/chain-1440.png) | 2026-09-30 中金所 IF 基差、IO 结算价、隐含波动率曲面和敏感性 |
 
-工作台将不同来源的日期分开显示。调节回测日期只会改变组合回测和事件窗口，固定披露、因子和合约快照保留各自日期。[本地更新和数据来源](ACCEPTANCE-v0.7.md)
+工作台将不同来源的日期分开显示。调节回测日期只会改变组合回测和事件窗口，固定披露、因子和合约快照保留各自日期。[本地更新和数据来源](ACCEPTANCE-v0.8.md)
 
 ## 组合优化与样本外验证
 
-打开 [工作台](docs/lab.html)，在日期控件下展开「组合优化与样本外验证」，点击「运行优化」。研究使用编辑器中的全部 ETF，包括权重为零的候选。设置单项上下限或锁定指定仓位，比较最小方差、最大夏普和风险平价。若权重约束排除了等风险解，页面会说明原因。
+打开 [工作台](docs/lab.html)，在指标下方选择「组合优化」，点击「运行优化」。研究使用编辑器中的全部 ETF，包括权重为零的候选。设置单项上下限或锁定指定仓位，比较最小方差、最大夏普和风险平价。若权重约束排除了等风险解，页面会说明原因。
 
 - **首期训练**展示有效前沿、模型年化收益与风险贡献。「复制首期权重并对比」会新建组合，原组合保留。静态对比包含训练期。
 - **样本外**使用后续交易日，默认每 63 个交易日用过去 252 个日收益重新估计，逐次扣除交易成本。展开调仓记录可核对每个窗口。研究参数仅在当前页面生效，不随组合分享。
 
-[桌面研究截图](assets/v07/research-1440.png) · [手机研究截图](assets/v07/research-390.png) · [数值与回测核验](ACCEPTANCE-v0.3.md)
+[桌面研究截图](assets/v08/research-1440.png) · [手机研究截图](assets/v08/research-390.png) · [数值与回测核验](ACCEPTANCE-v0.3.md)
 
 ## 从一个问题开始
 
@@ -56,13 +58,24 @@
 
 ## 财经快照
 
-默认示例摘自 [Testiphi/TrendRadar 的 2025-12-26 日库](https://github.com/Testiphi/TrendRadar/blob/5f164d47a9ed2a98fed6eb304021441218305411/output/news/2025-12-26.db)，保留四条简写标题与原文链接。可选参数 `--news-db` 让静态报告改用指定日库，需先按下方步骤准备依赖和行情库。
+工作台收录 18 条带出处的公告，按来源当地发布日期展示。默认热榜示例摘自 [Testiphi/TrendRadar 的 2025-12-26 日库](https://github.com/Testiphi/TrendRadar/blob/5f164d47a9ed2a98fed6eb304021441218305411/output/news/2025-12-26.db)，保留四条简写标题与原文链接。可选参数 `--news-db` 支持指定单个日库或包含多个日库的目录，需先按下方步骤准备依赖和行情库。
 
 ```powershell
 .venv\Scripts\python.exe -m etf_lab.cli build-site --news-db ..\TrendRadar\output\news\2025-12-27.db
 ```
 
-适配器按 [TrendRadar 的热榜表结构](https://github.com/sansan0/TrendRadar/blob/master/trendradar/storage/schema.sql) 只读查询。日期来自文件名，时刻为当日首次抓取时间，不代表文章发布时间。仅从财联社和华尔街见闻筛选财经关键词，按标题或链接去重，最多展示六条。无匹配时显示空状态。快照不进入估值、回测或因果分析，程序不会自动抓取或发送邮件。
+适配器按 [TrendRadar 的热榜表结构](https://github.com/sansan0/TrendRadar/blob/master/trendradar/storage/schema.sql) 只读查询。日期来自文件名，时刻为当日首次抓取时间，不代表文章发布时间。仅从财联社和华尔街见闻筛选财经关键词，按标题或链接去重。最多读取最近 31 个日库，每日最多选取 24 条，工作台保留最新 96 条，示例报告预览六条。无匹配时显示空状态。快照不进入估值、回测或因果分析，程序不会自动抓取或发送邮件。
+
+## 更新与复现
+
+```powershell
+# 在原库旁构建核验副本。价格日历、原价和历史调整未通过检查时不替换旧副本。
+.venv\Scripts\python.exe -m etf_lab.refresh --update
+# 明确从核验副本构建浏览器与示例报告
+.venv\Scripts\python.exe -m etf_lab.cli build-site --db data/monitor/market.duckdb
+```
+
+原始行情库 `data/lab.duckdb` 和核验副本均不入库。无参数构建默认读取原库，可能生成较早的行情快照。复现本轮数据还需要同一份价格基线与本地缓存。参见[数据来源、缓存与复权修订](ACCEPTANCE-v0.8.md)。
 
 ## 运行方式
 
