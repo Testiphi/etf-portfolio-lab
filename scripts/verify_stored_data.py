@@ -93,10 +93,9 @@ def main() -> int:
         factor_rows.append({"symbol": symbol, **{k: (round(v, 6) if isinstance(v, float) else v) for k, v in stats.items()}})
     print(pd.DataFrame(factor_rows).to_string(index=False))
     print(
-        "\n说明：noise_p95 是"被认为只是四舍五入"的那部分日变化的 95 分位；"
-        "step_days 是超过 1% 的跳变天数（对应真实的分红/份额折算日）。\n"
-        "注意 513100 的因子低至 0.1996（约 1/5）、510500 的因子高至 2.94（约 3 倍），"
-        "这种量级只能来自**份额折算（拆分/合并）**而不是分红——这正是前复权必须处理的另一类事件。\n"
+        f"\nnoise_p95 为阈值内日变化绝对值的第 95 百分位。"
+        f"step_days 统计变化幅度超过 {STEP_THRESHOLD:.1%} 的天数。"
+        "具体原因需结合分红、份额折算等公告核实。\n"
     )
 
     print("=== 2) 与独立源（搜狐，未复权）逐日比对 ===")

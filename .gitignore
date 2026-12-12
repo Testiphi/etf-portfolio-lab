@@ -9,6 +9,8 @@ venv/
 
 # ---- 测试与缓存 ----
 .pytest_cache/
+/pytest-of-*/
+/.nicegui/
 .ruff_cache/
 .mypy_cache/
 .coverage
