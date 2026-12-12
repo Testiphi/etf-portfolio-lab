@@ -42,5 +42,28 @@ function describe({cov,mean},w,rf){
  const marginal=mul(cov,w),variance=dot(w,marginal),vol=Math.sqrt(Math.max(0,variance)),mu=dot(mean,w);
  return {w,mu,vol,sharpe:vol>1e-10?(mu-rf)/vol:null,rc:w.map((x,i)=>vol>1e-10?x*marginal[i]/variance:null)};
 }
-root.Optimizer={bounds,fill,qp,describe,dot,sum,mul};
+function frontier(model,box,rf,points=true){
+ const minimum=describe(model,qp(model,box),rf);
+ const extreme=fill(box,model.mean),cap=dot(extreme,model.mean);
+ const curve=[minimum];
+ let last=minimum,left=0,right=1e-6;
+ // At the positive tangency, lambda = variance / excess mean.
+ const gap=(p,t)=>p.vol*p.vol-t*(p.mu-rf);
+ for(let i=0;i<50;i++){
+   last=describe(model,qp(model,box,right,last.w),rf);
+   if(points)curve.push(last);
+   if((!points||cap-last.mu<=1e-10)&&(cap<=rf||gap(last,right)<=0))break;
+   right*=2;
+ }
+ let sharpe=null;
+ if(cap>rf+1e-12&&minimum.vol>1e-10){
+   for(let j=0;j<48;j++){
+     const t=(left+right)/2;
+     sharpe=describe(model,qp(model,box,t,last.w),rf);
+     if(gap(sharpe,t)>0)left=t;else right=t;
+   }
+ }
+ return {minimum,sharpe,curve};
+}
+root.Optimizer={frontier,bounds,fill,qp,describe,dot,sum,mul};
 })(typeof self==='undefined'?module.exports:self);

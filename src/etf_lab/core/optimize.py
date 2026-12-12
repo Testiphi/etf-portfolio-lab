@@ -22,9 +22,21 @@ def solve(mean, cov, lower, upper, method="minimum", rf=0.0, target=None):
     constraints=[{"type":"eq","fun":lambda w: w.sum()-1}]
     if target is not None:
         constraints.append({"type":"ineq","fun":lambda w: w@mean-target})
-    if method != "minimum":
+    def objective(w):
+        var=w@cov@w
+        if method=="minimum":
+            return var
+        if method=="sharpe":
+            return -(w@mean-rf)/np.sqrt(max(var,1e-20))
         raise ValueError("Unknown objective")
-    result=minimize(lambda w: w@cov@w, x, method="SLSQP", bounds=list(zip(lo,hi)),
+
+    if method=="sharpe":
+        x=lo.copy()
+        for i in np.argsort(-mean):
+            x[i]+=min(1-x.sum(),span[i])
+        if x@mean<=rf:
+            raise ValueError("No positive excess return")
+    result=minimize(objective, x, method="SLSQP", bounds=list(zip(lo,hi)),
                     constraints=constraints, options={"ftol":1e-13,"maxiter":1000})
     if not result.success:
         raise ValueError(result.message)
