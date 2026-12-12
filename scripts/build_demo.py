@@ -20,6 +20,7 @@ OUT = ROOT / "dist"
 JS = (
     "engine",
     "portfolio",
+    "workspace",
     "plots",
     "results",
     "optimizer",

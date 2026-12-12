@@ -24,7 +24,23 @@
   const report = (msg) => {
     $('alert').textContent = msg;
   };
-  let storageBlocked = false;
+  const W = Workspace;
+  const notify = (msg) => {
+    $('syncNote').hidden = false;
+    $('syncNote').querySelector('span').textContent = msg;
+  };
+  const storage = W.store(key, m, notify);
+  function fresh(p) {
+    return { ...p, id: W.uid(), name: W.name(state.list, p.name) };
+  }
+  function copyPreset(p, reset) {
+    if (reset) {
+      const { start, end, period, policy, benchmark } = P.seed(m);
+      Object.assign(state, { start, end, period, policy, benchmark });
+    }
+    state.active = state.list.push(fresh({ ...p, name: p.name + ' 副本' })) - 1;
+    state.compare = false;
+  }
   let state = P.seed(m),
     shared = false,
     replacing = null,
@@ -47,21 +63,11 @@
   // Views and rows are always validated before restoring persisted or shared input.
   function load() {
     try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const value = JSON.parse(raw);
-        if (!P.check(value, m)) throw Error();
-        state = value;
-      }
+      state = storage.read();
     } catch {
-      try {
-        const raw = localStorage.getItem(key);
-        if (raw) localStorage.setItem(key + ':unreadable', raw);
-      } catch {
-        storageBlocked = true;
-      }
       report('本地配置不可用，已载入默认示例。');
     }
+    W.identify(state);
     const hash = location.hash.slice(1);
     if (m.demo) return;
     if (hash.startsWith('share=')) {
@@ -75,25 +81,27 @@
       const p = P.seed(m).list[m.presets.findIndex((p) => p.key === hash.slice(5))];
       if (p && state.list.length < 16) {
         past.push(snapshot());
-        state.active = state.list.push(p) - 1;
-        state.compare = false;
-        report('已复制示例，可直接调整权重。');
+        copyPreset(p, true);
+        report('已按示例复现全区间与每日再平衡。撤销可回到原配置。');
       } else report('无法复制，请检查示例或删除多余组合。');
       history.replaceState(null, '', location.pathname + location.search);
     }
   }
   function save() {
+    $('import').disabled = shared;
     if (shared) {
       $('saved').innerHTML = '分享预览 · <button id="imported">另存到本机</button>';
       $('imported').onclick = () => {
         try {
-          const raw = localStorage.getItem(key),
-            local = raw ? JSON.parse(raw) : P.seed(m);
+          const local = storage.read();
           if (!P.check(local, m) || local.list.length + state.list.length > 16) throw Error();
           const offset = local.list.length;
           state.selected = state.selected.map((i) => i + offset);
           state.active += offset;
-          state.list = local.list.concat(state.list);
+          for (const item of state.list) {
+            local.list.push({ ...item, id: W.uid(), name: W.name(local.list, item.name) });
+          }
+          state.list = local.list;
           shared = false;
           past.length = future.length = 0;
           history.replaceState(null, '', location.pathname + location.search);
@@ -104,13 +112,7 @@
       };
       return;
     }
-    try {
-      if (storageBlocked) throw Error();
-      localStorage.setItem(key, snapshot());
-      $('saved').textContent = '已保存到本机';
-    } catch {
-      $('saved').textContent = '仅本页有效 · 本地保存失败';
-    }
+    storage.write(state, (msg) => ($('saved').textContent = msg));
   }
   function remember(old) {
     if (old === snapshot()) return;
@@ -153,7 +155,7 @@
   function append(p) {
     if (state.list.length >= 16) return report('最多保存 16 个组合，请先删除一项。');
     change(() => {
-      state.list.push(p);
+      state.list.push(fresh(p));
       choose(state.list.length - 1);
     });
   }
@@ -363,7 +365,59 @@
       .map((p, i) => '<button data-preset="' + i + '">' + esc(p.name) + '</button>')
       .join('');
     $('samples').onclick = (e) => {
-      if (e.target.dataset.preset) append(P.seed(m).list[e.target.dataset.preset]);
+      const p = P.seed(m).list[e.target.dataset.preset];
+      if (!p) return;
+      if (state.list.length >= 16) return report('最多保存 16 个组合。');
+      change(() => copyPreset(p, !$('keepWindow').checked));
+    };
+    $('reloadLocal').onclick = () => location.reload();
+    window.addEventListener('storage', (e) => {
+      if (!shared && e.key === key) notify('其他标签页已更新组合。本页编辑会按组合合并。');
+    });
+    $('backup').onclick = () =>
+      W.download(
+        new Blob([JSON.stringify(W.pack(state), null, 2)], { type: 'application/json' }),
+        'ETF-Lab.json',
+      );
+    let incoming = [];
+    const fileStatus = (msg) => {
+      $('fileStatus').textContent = msg;
+      $('confirmFile').hidden = !incoming.length;
+    };
+    $('import').onclick = () => $('file').click();
+    $('file').onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      incoming = [];
+      fileStatus('');
+      if (!file) return;
+      try {
+        if (file.size > 256 * 1024) throw Error();
+        const list = W.unpack(await file.text(), m);
+        if (state.list.length + list.length > 16)
+          return fileStatus('剩余名额不足。最多保存 16 个组合。');
+        incoming = list;
+        fileStatus(
+          '将追加 ' + list.length + ' 个组合，重名自动编号。' + list.map((p) => p.name).join('、'),
+        );
+      } catch {
+        fileStatus('文件无效，请检查版本、代码及权重。最大 256 KB。');
+      }
+    };
+    $('cancelFile').onclick = () => {
+      incoming = [];
+      fileStatus('');
+    };
+    $('appendFile').onclick = () => {
+      if (!incoming.length || state.list.length + incoming.length > 16)
+        return fileStatus('请检查剩余名额。');
+      change(() => {
+        state.active = state.list.length;
+        state.compare = false;
+        for (const p of incoming) state.list.push(fresh(p));
+        incoming = [];
+        fileStatus('已追加，可撤销。');
+      });
     };
     $('undo').onclick = () => travel(past, future);
     $('redo').onclick = () => travel(future, past);
@@ -374,7 +428,7 @@
         const base = state.active;
         const copy = structuredClone(active());
         copy.name = copy.name.slice(0, 28) + ' 试调';
-        state.active = state.list.push(copy) - 1;
+        state.active = state.list.push(fresh(copy)) - 1;
         state.compare = true;
         state.selected = [base, state.active];
         $('studio').classList.add('expanded');
@@ -398,6 +452,7 @@
     $('acceptReset').onclick = () =>
       change(() => {
         state = P.seed(m);
+        state.list.forEach((p) => (p.id = W.uid()));
       });
     $('mobileEditor').onclick = () => $('studio').classList.toggle('expanded');
     $('picker').onchange = (e) => change(() => choose(+e.target.value));
@@ -424,7 +479,10 @@
     };
     $('name').onchange = (e) => {
       const old = snapshot();
-      e.target.value = active().name = e.target.value.trim() || '未命名组合';
+      e.target.value = active().name = W.name(
+        state.list.filter((p) => p !== active()),
+        e.target.value,
+      );
       remember(old);
       $('picker').selectedOptions[0].textContent = state.active + 1 + ' · ' + active().name;
       $('mobileEditor').textContent = '编辑 · ' + active().name;
@@ -557,7 +615,10 @@
           location.protocol === 'file:'
             ? 'https://testiphi.github.io/etf-portfolio-lab/lab.html'
             : location.origin + location.pathname;
-        const link = base + '#share=' + P.share(state);
+        const link =
+          base +
+          '#share=' +
+          P.share({ ...state, period: 'custom', start: $('start').value, end: $('end').value });
         $('url').value = link;
         $('url').hidden = false;
         $('url').select();
@@ -565,9 +626,9 @@
           return report('此链接指向 GitHub Pages，需部署兼容版本后才能访问。');
         try {
           await navigator.clipboard.writeText(link);
-          report('链接已复制，仅含标的、权重与回测参数。');
+          report('链接已复制，按当前请求日期固定区间，不含名称与研究设置。');
         } catch {
-          report('请复制下方链接。');
+          report('请复制下方链接。日期固定，不含名称与研究设置。');
         }
       } catch (e) {
         report(e.message);
@@ -765,7 +826,7 @@
       if (state.list.length >= 16) return report('组合已满，请先删除一项。');
       change(() => {
         const base = state.active;
-        state.active = state.list.push(p) - 1;
+        state.active = state.list.push(fresh(p)) - 1;
         state.selected = [base, state.active];
         state.compare = true;
         selectTool('charts');

@@ -31,6 +31,7 @@ ASSETS = (
     "opt.css",
     "runner.js",
     "portfolio.js",
+    "workspace.js",
     "plots.js",
     "results.js",
     "studio.js",

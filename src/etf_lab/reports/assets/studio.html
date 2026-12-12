@@ -7,7 +7,8 @@
     <div class="actions"><span id="saved"></span><button id="undo">撤销</button><button id="redo">恢复</button><button id="share">分享配置 ↗</button></div>
   </div>
   <details id="health"><summary><span id="freshness"></span><span class="qualityLink">核验明细</span></summary><div id="dataDates"></div><p id="lagNote"></p><p id="indexLag"></p><p id="revisions"></p><div style="overflow:auto" id="healthTable"></div><p>缺口按上市后至快照末日的行情日期并集统计，不含全库同步缺报。校验为未复权收盘价与搜狐的交叉检查，限表内所示日期。历史数据和前复权口径另行审计。</p></details>
-  <div id="alert" role="status"></div>
+  <div id="syncNote" role="status" hidden><span></span> <button id="reloadLocal">刷新组合</button></div>
+      <div id="alert" role="status"></div>
   <div id="newGuide" hidden>先添加一只 ETF，再调整比例。开启自动配平后，其余未锁定的资产会按比例分配。</div>
   <input id="url" aria-label="匿名分享链接" readonly hidden>
   <div id="choices" hidden></div>
@@ -17,6 +18,13 @@
       <div class="line"><strong>编辑组合</strong><button id="create">＋ 新建组合</button></div>
       <select id="picker" aria-label="当前组合"></select>
       <div class="line"><input id="name" maxlength="32" aria-label="组合名称"><button id="copy">复制</button><button id="delete">删除</button></div>
+      <details id="files"><summary>组合备份与导入</summary>
+        <p>JSON 包含组合名称、标的、权重及锁定状态。文件仅保存在本机，分享前请检查名称。</p>
+        <button id="backup">导出全部组合</button> <button id="import">导入 JSON</button>
+        <input hidden type="file" id="file" accept=".json,application/json">
+        <p id="fileStatus" role="status"></p>
+        <div id="confirmFile" hidden><button id="appendFile">追加组合</button> <button id="cancelFile">取消</button></div>
+      </details>
       <div id="balance"></div><div id="bar"></div>
       <div class="line"><label><input id="auto" type="checkbox"> 自动配平</label><button id="equal">等权</button><button id="normalize">归一化</button><button id="reset">清空</button></div>
       <button id="add">＋ 添加 ETF</button>
@@ -25,7 +33,7 @@
         <select id="category" aria-label="类别筛选"></select><div id="matches"></div>
       </section>
       <div id="holdings"></div>
-      <details><summary>从示例复制</summary><div id="samples"></div></details>
+      <details><summary>从示例复制</summary><label><input type="checkbox" id="keepWindow"> 沿用当前区间、基准与调仓规则</label><div id="samples"></div></details>
       <small id="quick" class="mobile"></small>
       <button class="mobile" id="jump">查看回测 ↓</button>
     </aside>
@@ -74,5 +82,5 @@
     </section>
   </div>
 </div>
-<script src="assets/engine.js"></script><script src="assets/portfolio.js"></script>
+<script src="assets/engine.js"></script><script src="assets/portfolio.js"></script><script src="assets/workspace.js"></script>
 <script src="assets/plots.js"></script><script src="assets/results.js"></script><script src="assets/optimizer.js"></script><script src="assets/walk.js"></script><script src="assets/research.js"></script><script src="assets/events.js"></script><script src="assets/exposure.js"></script><script src="assets/chain.js"></script><script src="assets/studio.js"></script>
