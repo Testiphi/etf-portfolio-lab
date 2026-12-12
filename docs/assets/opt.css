@@ -14,6 +14,27 @@
   float: right;
   font-weight: 400;
 }
+#studio #research .goals {
+  margin: 12px 0 6px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#studio #research .goals label {
+  min-width: 0;
+  flex: 1 1 210px;
+}
+#studio #goal {
+  display: block;
+  width: 100%;
+  max-width: 330px;
+  margin-top: 4px;
+}
+#studio #advanced {
+  margin-top: 10px;
+}
+#studio #advanced .settings {
+  margin-top: 10px;
+}
 #research .settings {
   align-items: end;
 }
@@ -75,6 +96,27 @@
   }
   #studio #research {
     padding: 10px;
+  }
+  #studio #research .goals {
+    margin: 12px 0 6px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  #studio #research .goals label {
+    min-width: 0;
+    flex: 1 1 210px;
+  }
+  #studio #goal {
+    display: block;
+    width: 100%;
+    max-width: 330px;
+    margin-top: 4px;
+  }
+  #studio #advanced {
+    margin-top: 10px;
+  }
+  #studio #advanced .settings {
+    margin-top: 10px;
   }
   #research .settings {
     grid-template-columns: repeat(2, minmax(0, 1fr));

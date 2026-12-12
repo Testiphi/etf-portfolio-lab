@@ -24,7 +24,23 @@
   const report = (msg) => {
     $('alert').textContent = msg;
   };
-  let storageBlocked = false;
+  const W = Workspace;
+  const notify = (msg) => {
+    $('syncNote').hidden = false;
+    $('syncNote').querySelector('span').textContent = msg;
+  };
+  const storage = W.store(key, m, notify);
+  function fresh(p) {
+    return { ...p, id: W.uid(), name: W.name(state.list, p.name) };
+  }
+  function copyPreset(p, reset) {
+    if (reset) {
+      const { start, end, period, policy, benchmark } = P.seed(m);
+      Object.assign(state, { start, end, period, policy, benchmark });
+    }
+    state.active = state.list.push(fresh({ ...p, name: p.name + ' 副本' })) - 1;
+    state.compare = false;
+  }
   let state = P.seed(m),
     shared = false,
     replacing = null,
@@ -47,21 +63,11 @@
   // Views and rows are always validated before restoring persisted or shared input.
   function load() {
     try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const value = JSON.parse(raw);
-        if (!P.check(value, m)) throw Error();
-        state = value;
-      }
+      state = storage.read();
     } catch {
-      try {
-        const raw = localStorage.getItem(key);
-        if (raw) localStorage.setItem(key + ':unreadable', raw);
-      } catch {
-        storageBlocked = true;
-      }
       report('本地配置不可用，已载入默认示例。');
     }
+    W.identify(state);
     const hash = location.hash.slice(1);
     if (m.demo) return;
     if (hash.startsWith('share=')) {
@@ -75,25 +81,27 @@
       const p = P.seed(m).list[m.presets.findIndex((p) => p.key === hash.slice(5))];
       if (p && state.list.length < 16) {
         past.push(snapshot());
-        state.active = state.list.push(p) - 1;
-        state.compare = false;
-        report('已复制示例，可直接调整权重。');
+        copyPreset(p, true);
+        report('已按示例复现全区间与每日再平衡。撤销可回到原配置。');
       } else report('无法复制，请检查示例或删除多余组合。');
       history.replaceState(null, '', location.pathname + location.search);
     }
   }
   function save() {
+    $('import').disabled = shared;
     if (shared) {
       $('saved').innerHTML = '分享预览 · <button id="imported">另存到本机</button>';
       $('imported').onclick = () => {
         try {
-          const raw = localStorage.getItem(key),
-            local = raw ? JSON.parse(raw) : P.seed(m);
+          const local = storage.read();
           if (!P.check(local, m) || local.list.length + state.list.length > 16) throw Error();
           const offset = local.list.length;
           state.selected = state.selected.map((i) => i + offset);
           state.active += offset;
-          state.list = local.list.concat(state.list);
+          for (const item of state.list) {
+            local.list.push({ ...item, id: W.uid(), name: W.name(local.list, item.name) });
+          }
+          state.list = local.list;
           shared = false;
           past.length = future.length = 0;
           history.replaceState(null, '', location.pathname + location.search);
@@ -104,13 +112,10 @@
       };
       return;
     }
-    try {
-      if (storageBlocked) throw Error();
-      localStorage.setItem(key, snapshot());
-      $('saved').textContent = '已保存到本机';
-    } catch {
-      $('saved').textContent = '仅本页有效 · 本地保存失败';
-    }
+    storage.write(state, (msg) => {
+      $('saved').textContent = msg;
+      $('reloadLocal').disabled = msg !== '已保存到本机';
+    });
   }
   function remember(old) {
     if (old === snapshot()) return;
@@ -153,7 +158,7 @@
   function append(p) {
     if (state.list.length >= 16) return report('最多保存 16 个组合，请先删除一项。');
     change(() => {
-      state.list.push(p);
+      state.list.push(fresh(p));
       choose(state.list.length - 1);
     });
   }
@@ -223,6 +228,8 @@
   }
   function render() {
     $('studio').classList.toggle('comparing', state.compare);
+    $('dateError').textContent = '';
+    for (const id of ['start', 'end']) $(id).removeAttribute('aria-invalid');
     $('share').disabled = false;
     $('trial').hidden = state.compare || !active().rows.length;
     $('newGuide').hidden = active().rows.length > 0;
@@ -286,17 +293,28 @@
     schedule();
   }
   function search() {
-    const q = $('search').value.trim().toLowerCase();
+    const normalize = (x) => x.toLowerCase().replace(/[\s-]/g, '');
+    const q = normalize($('search').value);
+    const aliases = m.aliases || {};
+    const all = Object.entries(m.funds).filter(([k, [n, c]]) =>
+      [k, n, c, ...(m.demo ? [] : (aliases[k] || '').split(' '))].some((x) => normalize(x).includes(q)),
+    );
+    const filtered = all.filter(([, [, c]]) => !$('category').value || $('category').value === c);
+    const candidates = filtered.filter(([k]) => !active().rows.some((r) => r.key === k));
+    $('scope').textContent =
+      '可选范围 ' +
+      Object.keys(m.funds).length +
+      ' 只 · 匹配 ' +
+      filtered.length +
+      ' 只 · 已添加 ' +
+      (filtered.length - candidates.length) +
+      ' 只';
     $('matches').innerHTML =
-      Object.entries(m.funds)
-        .filter(
-          ([k, [n, c]]) =>
-            (!$('category').value || c === $('category').value) &&
-            (k + n + c).toLowerCase().includes(q) &&
-            !active().rows.some((r) => r.key === k),
-        )
-        .map(
-          ([k, [n, c]]) =>
+      candidates
+        .map(([k, [n, c]]) => {
+          const dates = m.health?.find((row) => row[0] === k);
+          const span = dates ? ' · ' + dates[1] + ' 至 ' + dates[2] : '';
+          return (
             '<button data-symbol="' +
             k +
             '">' +
@@ -304,10 +322,16 @@
             ' ' +
             esc(n) +
             '<br><small>' +
-            esc(c) +
-            '</small></button>',
-        )
-        .join('') || '没有其他匹配标的';
+            esc(c + span) +
+            '</small></button>'
+          );
+        })
+        .join('') ||
+      (!all.length
+        ? '当前数据未收录匹配标的。清空搜索可查看支持列表。'
+        : !filtered.length
+          ? '当前类别无匹配，请切换至全部类别。'
+          : '匹配的标的已添加，请在持仓中调整。');
   }
   function openSearch(index = null) {
     replacing = index;
@@ -363,7 +387,59 @@
       .map((p, i) => '<button data-preset="' + i + '">' + esc(p.name) + '</button>')
       .join('');
     $('samples').onclick = (e) => {
-      if (e.target.dataset.preset) append(P.seed(m).list[e.target.dataset.preset]);
+      const p = P.seed(m).list[e.target.dataset.preset];
+      if (!p) return;
+      if (state.list.length >= 16) return report('最多保存 16 个组合。');
+      change(() => copyPreset(p, !$('keepWindow').checked));
+    };
+    $('reloadLocal').onclick = () => location.reload();
+    window.addEventListener('storage', (e) => {
+      if (!shared && e.key === key) notify('其他标签页已更新组合。本页编辑会按组合合并。');
+    });
+    $('backup').onclick = () =>
+      W.download(
+        new Blob([JSON.stringify(W.pack(state), null, 2)], { type: 'application/json' }),
+        'ETF-Lab.json',
+      );
+    let incoming = [];
+    const fileStatus = (msg) => {
+      $('fileStatus').textContent = msg;
+      $('confirmFile').hidden = !incoming.length;
+    };
+    $('import').onclick = () => $('file').click();
+    $('file').onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      incoming = [];
+      fileStatus('');
+      if (!file) return;
+      try {
+        if (file.size > 256 * 1024) throw Error();
+        const list = W.unpack(await file.text(), m);
+        if (state.list.length + list.length > 16)
+          return fileStatus('剩余名额不足。最多保存 16 个组合。');
+        incoming = list;
+        fileStatus(
+          '将追加 ' + list.length + ' 个组合，重名自动编号。' + list.map((p) => p.name).join('、'),
+        );
+      } catch {
+        fileStatus('文件无效，请检查版本、代码及权重。最大 256 KB。');
+      }
+    };
+    $('cancelFile').onclick = () => {
+      incoming = [];
+      fileStatus('');
+    };
+    $('appendFile').onclick = () => {
+      if (!incoming.length || state.list.length + incoming.length > 16)
+        return fileStatus('请检查剩余名额。');
+      change(() => {
+        state.active = state.list.length;
+        state.compare = false;
+        for (const p of incoming) state.list.push(fresh(p));
+        incoming = [];
+        fileStatus('已追加，可撤销。');
+      });
     };
     $('undo').onclick = () => travel(past, future);
     $('redo').onclick = () => travel(future, past);
@@ -374,7 +450,7 @@
         const base = state.active;
         const copy = structuredClone(active());
         copy.name = copy.name.slice(0, 28) + ' 试调';
-        state.active = state.list.push(copy) - 1;
+        state.active = state.list.push(fresh(copy)) - 1;
         state.compare = true;
         state.selected = [base, state.active];
         $('studio').classList.add('expanded');
@@ -398,6 +474,9 @@
     $('acceptReset').onclick = () =>
       change(() => {
         state = P.seed(m);
+        resetPreferences();
+        selectTool('charts');
+        state.list.forEach((p) => (p.id = W.uid()));
       });
     $('mobileEditor').onclick = () => $('studio').classList.toggle('expanded');
     $('picker').onchange = (e) => change(() => choose(+e.target.value));
@@ -424,7 +503,10 @@
     };
     $('name').onchange = (e) => {
       const old = snapshot();
-      e.target.value = active().name = e.target.value.trim() || '未命名组合';
+      e.target.value = active().name = W.name(
+        state.list.filter((p) => p !== active()),
+        e.target.value,
+      );
       remember(old);
       $('picker').selectedOptions[0].textContent = state.active + 1 + ' · ' + active().name;
       $('mobileEditor').textContent = '编辑 · ' + active().name;
@@ -440,7 +522,12 @@
     $('create').onclick = () => {
       if (state.list.length === 16) return report('已达到 16 组上限。');
       $('studio').classList.add('expanded');
+      const comparing = state.compare;
       append({ name: '新组合 ' + (state.list.length + 1), rows: [] });
+      if (!comparing) {
+        state.benchmark = $('defaultBenchmark').value;
+        state.policy = $('defaultPolicy').value;
+      }
       queueMicrotask(() => openSearch());
     };
     $('copy').onclick = () =>
@@ -524,7 +611,7 @@
     for (const id of ['policy', 'benchmark'])
       $(id).onchange = (e) => change(() => (state[id] = e.target.value));
     for (const id of ['start', 'end'])
-      $(id).onchange = () => {
+      $(id).oninput = $(id).onchange = () => {
         const a = $('start').value,
           b = $('end').value;
         if (!a || !b || a > b || a.length !== 10 || b.length !== 10) {
@@ -537,17 +624,35 @@
           $('output').hidden = true;
           $('quick').textContent = '';
           $('coverage').textContent = '';
-          return report('请填写有效日期，起始日不能晚于截止日。');
+          $('dateError').textContent = '请填写有效日期，起始日不能晚于截止日。';
+          $(id).setAttribute('aria-invalid', 'true');
+          return;
         }
+        if (!$('share').disabled && state.period === 'custom' && state.start === a && state.end === b)
+          return;
         change(() => Object.assign(state, { period: 'custom', start: a, end: b }));
       };
     $('jump').onclick = () => {
       $('studio').classList.remove('expanded');
       $('results').scrollIntoView();
+      $('results').setAttribute('tabindex', '-1');
+      $('results').focus({ preventScroll: true });
+    };
+    $('extend').onclick = () => $('periods').querySelector('[data-period="36"]').click();
+    $('backToStudy').onclick = () => {
+      const i = state.list.findIndex((p) => p.id === originalStudy);
+      if (i < 0) return;
+      change(() => {
+        state.compare = false;
+        choose(i);
+        selectTool('research');
+      });
+      queueMicrotask(() => $('research').scrollIntoView());
     };
     $('edit').onclick = () => {
       $('studio').classList.add('expanded');
       $('picker').focus();
+      $('picker').scrollIntoView({ block: 'center' });
     };
     $('share').hidden = !!m.demo;
     $('share').onclick = async () => {
@@ -557,7 +662,10 @@
           location.protocol === 'file:'
             ? 'https://testiphi.github.io/etf-portfolio-lab/lab.html'
             : location.origin + location.pathname;
-        const link = base + '#share=' + P.share(state);
+        const link =
+          base +
+          '#share=' +
+          P.share({ ...state, period: 'custom', start: $('start').value, end: $('end').value });
         $('url').value = link;
         $('url').hidden = false;
         $('url').select();
@@ -565,9 +673,9 @@
           return report('此链接指向 GitHub Pages，需部署兼容版本后才能访问。');
         try {
           await navigator.clipboard.writeText(link);
-          report('链接已复制，仅含标的、权重与回测参数。');
+          report('链接已复制，按当前请求日期固定区间，不含名称与研究设置。');
         } catch {
-          report('请复制下方链接。');
+          report('请复制下方链接。日期固定，不含名称与研究设置。');
         }
       } catch (e) {
         report(e.message);
@@ -596,6 +704,7 @@
     $('url').hidden = true;
     if ($('share').disabled) return;
     $('difference').hidden = true;
+    $('applied').hidden = true;
     const invalid = ids().find((i) => P.sum(state.list[i].rows) !== 10000);
     if (invalid !== undefined) {
       $('output').hidden = true;
@@ -619,7 +728,15 @@
     const end = period === 'custom' ? state.end : m.last,
       start = period === 'custom' ? state.start : offset(end, period);
     const portfolios = ids().map((i) => Object.fromEntries(state.list[i].rows.map((r) => [r.key, r.w])));
-    const query = { portfolios, benchmark, policy, start, end, rf: m.rf },
+    const query = {
+        portfolios,
+        benchmark,
+        policy,
+        start,
+        end,
+        rf: m.rf,
+        training: active().rows.map((r) => r.key),
+      },
       id = generation;
     sent = { at: performance.now(), start, end };
     if (worker) {
@@ -646,7 +763,10 @@
     $('output').hidden = !!result.error;
     $('message').textContent = result.error || '';
     $('coverage').textContent = result.range ? '共同可用 ' + result.range.join(' 至 ') : '';
-    if (result.error) return;
+    if (result.error) {
+      jumpAfterApply = false;
+      return;
+    }
     const days = result.days,
       span = days[0] + ' 至 ' + days.at(-1);
     $('coverage').textContent +=
@@ -659,7 +779,15 @@
       if (!r.ref && ids().filter((i) => state.list[i].name === r.name).length > 1)
         r.name += ' · ' + (ids()[j] + 1);
     });
+    invalidate.preview(result.trainingDays);
     display(result, state, ids());
+    if (jumpAfterApply) {
+      jumpAfterApply = false;
+      $('applied').hidden = false;
+      $('studio').classList.remove('expanded');
+      $('stats').focus({ preventScroll: true });
+      $('stats').scrollIntoView({ block: 'start' });
+    }
     if (state.compare && ids().length === 2) {
       const [a, b] = result.rows;
       const equal = a.nav.every((v, i) => Math.abs(v - b.nav[i]) < 1e-12);
@@ -736,6 +864,8 @@
     };
     document.head.append(script);
   }
+  let jumpAfterApply = false,
+    originalStudy;
   let researchId = 0,
     researchCallback;
   const invalidate = setupResearch({
@@ -763,9 +893,11 @@
     },
     apply(p) {
       if (state.list.length >= 16) return report('组合已满，请先删除一项。');
+      originalStudy = state.list[state.active].id;
+      jumpAfterApply = true;
       change(() => {
         const base = state.active;
-        state.active = state.list.push(p) - 1;
+        state.active = state.list.push(fresh(p)) - 1;
         state.selected = [base, state.active];
         state.compare = true;
         selectTool('charts');
@@ -859,7 +991,12 @@
   }
   const buttons = [...$('tools').querySelectorAll('[data-tool]')];
   if (!m.demo) $('eventCount').textContent = m.events.length;
-  function selectTool(id) {
+  function selectTool(id, push = true) {
+    if (push && history.state?.tool !== id) history.pushState({ tool: id }, '');
+    if (!shared)
+      try {
+        sessionStorage.setItem(key + ':tool', id);
+      } catch {}
     for (const button of buttons) {
       const pane = $(button.dataset.tool),
         visible = pane.id === id;
@@ -875,10 +1012,23 @@
     }
   }
   for (const button of buttons) button.onclick = () => selectTool(button.dataset.tool);
-  const initialView = new URLSearchParams(location.search).get('view');
-  selectTool(buttons.some((b) => b.dataset.tool === initialView) ? initialView : 'charts');
+  const copiedPreset = location.hash.startsWith('#copy=');
   load();
   wire();
+  const resetPreferences = setupPreferences({ $, key, m, shared: () => shared });
+  const validTool = (id) => (buttons.some((b) => b.dataset.tool === id) ? id : 'charts');
+  let previous;
+  try {
+    previous = sessionStorage.getItem(key + ':tool');
+  } catch {}
+  const initialView = validTool(
+    history.state?.tool ||
+      new URLSearchParams(location.search).get('view') ||
+      (shared || copiedPreset ? 'charts' : previous),
+  );
+  history.replaceState({ tool: initialView }, '');
+  selectTool(initialView, false);
+  window.addEventListener('popstate', (event) => selectTool(validTool(event.state?.tool), false));
   render();
   // A same-document share link should not silently leave the previous editor visible.
   window.addEventListener('hashchange', () => location.reload());

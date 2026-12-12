@@ -25,6 +25,40 @@ function setupResearch({ $, esc, m, active, state, run, apply }) {
     '</tbody></table>';
   let data,
     token = 0;
+  let available = 0;
+  function preview(days) {
+    available = Math.max(0, days - 1);
+    const train = Number($('train').value);
+    const valid = $('train').value !== '' && $('train').checkValidity();
+    const short = available <= train;
+    $('training').textContent =
+      '可用 ' +
+      available +
+      ' 个日收益 · ' +
+      (!valid
+        ? '训练窗口应为 60 到 2520 个交易日'
+        : short
+          ? '训练需 ' + train + ' 日，样本外至少还需 1 日'
+          : '训练 ' + train + ' 日 · 样本外 ' + (available - train) + ' 日');
+    $('solve').disabled = !valid || short;
+    $('extend').hidden = !short || state().period === '36' || available >= 700;
+    $('shorten').hidden = !short || available < 61;
+    if (short && $('extend').hidden && $('shorten').hidden)
+      $('training').textContent += '。请扩大日期范围或检查候选标的。';
+  }
+  $('shorten').onclick = () => {
+    $('train').value = Math.max(60, Math.floor(available * 0.7));
+    $('train').dispatchEvent(new Event('input', { bubbles: true }));
+    $('advanced').open = true;
+  };
+  $('goal').onchange = () => {
+    if (!data) return;
+    if (data.first.targets[$('goal').value]) {
+      $('strategy').value = $('goal').value;
+      weights();
+      $('notice').textContent = '';
+    } else clear('该目标在当前约束下不可用，请调整约束。');
+  };
   function clear(msg = '') {
     token++;
     data = null;
@@ -144,7 +178,9 @@ function setupResearch({ $, esc, m, active, state, run, apply }) {
     $('strategy').innerHTML = choices
       .map((k) => '<option value="' + k + '">' + names[k] + '</option>')
       .join('');
+    if (choices.includes($('goal').value)) $('strategy').value = $('goal').value;
     $('notice').textContent =
+      (choices.includes($('goal').value) ? '' : '所选目标不可用，下方展示其他可行方案。 ') +
       (!first.targets.sharpe ? '最大夏普缺少正超额收益或存在零风险解。 ' : '') +
       (!first.targets.parity ? '未找到满足约束的等风险解。' : '');
     $('orange').textContent =
@@ -171,7 +207,14 @@ function setupResearch({ $, esc, m, active, state, run, apply }) {
   $('research').ontoggle = plots;
   new ResizeObserver(plots).observe($('frontier'));
   const params = ['train', 'step', 'min', 'max', 'shrink', 'rate', 'bps'];
-  params.forEach((id) => ($(id).oninput = () => clear()));
+  clear.preview = preview;
+  params.forEach(
+    (id) =>
+      ($(id).oninput = () => {
+        clear();
+        preview(available + 1);
+      }),
+  );
   $('solve').onclick = () => {
     if (params.some((id) => $(id).value === '' || !$(id).checkValidity()))
       return clear('参数超出范围或精度无效。');

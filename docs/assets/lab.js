@@ -153,5 +153,12 @@ function labReport(single) {
   route();
 }
 
-function labInitTabs() { labReport(null); }
+function labInitTabs() {
+  labReport(null);
+  try {
+    const saved=JSON.parse(localStorage.getItem('etf-lab:workspace:2'));
+    const link=document.querySelector('.gear-custom');
+    if(link && saved?.list?.length) link.textContent='继续研究 →';
+  } catch {}
+}
 function labInitSingle(key, path) { labReport({key, src: path}); }
