@@ -36,6 +36,7 @@
     timer,
     sent;
   const timing = (window.labTimings = { samples: [], started: performance.now() });
+  setupChain({$,m,fmt,esc});
   const drawRisk=setupRisk({$,m,active:()=>active(),esc,fmt});
   const showEvents = setupEvents({$,m,esc,fmt});
   const display = createResults({ $, m, esc, bp, fmt, timing });
@@ -515,7 +516,7 @@
         $('url').hidden = false;
         $('url').select();
         if (location.protocol === 'file:')
-          return report('此链接指向 GitHub Pages，需部署 v0.2 后才能访问。');
+          return report('此链接指向 GitHub Pages，需部署兼容版本后才能访问。');
         try {
           await navigator.clipboard.writeText(link);
           report('链接已复制，仅含标的、权重与回测参数。');

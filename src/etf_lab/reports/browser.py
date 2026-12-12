@@ -20,6 +20,7 @@ BENCHMARKS = {
 ASSETS = (
     "exposure.js",
     "events.js",
+    "chain.js",
     "engine.js",
     "optimizer.js",
     "walk.js",
@@ -85,6 +86,7 @@ def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
         )
     meta = dict(
         health=health,
+        chain=json.loads((assets / "chain.json").read_text(encoding="utf8")),
         types={k: universe.ETF_PRESET[k]["asset_class"] for k in funds},
         factors=json.loads((assets / "factors.json").read_text(encoding="utf8")),
         events=[dict(date=snapshot.date, **asdict(item)) for item in snapshot.items],
@@ -103,6 +105,7 @@ def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
         "self.marketText=" + json.dumps(raw) + ";", encoding="utf8"
     )
     body = (assets / "studio.html").read_text(encoding="utf8")
+    body = body.replace("__CHAIN__", (assets / "chain.html").read_text(encoding="utf8"))
     body = body.replace(
         "__RESEARCH__", (assets / "opt.html").read_text(encoding="utf8")
     )

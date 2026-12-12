@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-OUT = ROOT / "assets" / "v03"
+OUT = ROOT / "assets" / "v07"
 OUT.mkdir(exist_ok=True, parents=True)
 PREFIX = "/etf-portfolio-lab/"
 
@@ -67,7 +67,7 @@ def run(browser, url):
     def width(w):
         page.set_viewport_size(dict(width=w, height=920 if w < 1000 else 1020))
         page.wait_for_timeout(70)
-        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), w
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (w,page.evaluate("document.documentElement.scrollWidth"))
 
     def memory():
         cdp.send("HeapProfiler.collectGarbage")
@@ -99,6 +99,32 @@ def run(browser, url):
         warm.append(page.evaluate("performance.now()"))
     result["reload_ready"] = stats(warm)
     snap("editor")
+    for name, selector in (
+        ("events", "#events"),
+        ("risk", "#riskLab"),
+        ("chain", "#chainLab"),
+    ):
+        click(selector + " > summary")
+        for w in (320, 375, 390, 768, 1024, 1366, 1440):
+            width(w)
+            if w in (390, 1440):
+                page.locator(selector).screenshot(path=OUT / f"{name}-{w}.png")
+        if name == "chain":
+            assert page.locator("#surface tbody tr").count() == 6
+            page.select_option("#expiry", "2612")
+            page.select_option("#side", "P")
+            page.fill("#strike", "4400")
+            assert page.locator("#chainRows tbody tr").count() == 1
+        if name == "events":
+            assert page.locator("#stories article").count()
+            page.fill("#eventSearch", "货币政策")
+            assert page.locator("#stories article").count()
+        if name == "risk":
+            assert page.locator("#penetration tbody tr").count() == 10
+            page.fill("#s-gold", "10")
+            assert "10.00%" in page.inner_text("#shockResult")
+        click(selector + " > summary")
+    page.evaluate("window.scrollTo(0,0)")
     click("#research > summary")
     solve_times = []
     for _ in range(12):

@@ -319,7 +319,7 @@ UNLOCK_CATALOG: tuple[dict[str, Any], ...] = (
         "trigger": "任何组合（保护成本是通用问题）",
         "requirement": "always",
         "implemented": True,
-        "pending": "隐含波动率需要期权行情（尚未接入）；当前用历史波动率给理论值",
+        "pending": "此处使用历史波动率，独立 IO 日报见工作台",
     },
     {
         "key": "hedge_simulation",
@@ -328,7 +328,7 @@ UNLOCK_CATALOG: tuple[dict[str, Any], ...] = (
         "trigger": "任何组合（没有期权市场时的替代方案）",
         "requirement": "always",
         "implemented": True,
-        "pending": "认沽用 Black-Scholes 理论定价（无期权行情）；标的按 GBM 生成，厚尾下误差尾部会被低估",
+        "pending": "认沽用 Black-Scholes 理论定价（未使用市场报价）；标的按 GBM 生成，厚尾下误差尾部会被低估",
     },
     {
         "key": "basis",
@@ -337,7 +337,7 @@ UNLOCK_CATALOG: tuple[dict[str, Any], ...] = (
         "trigger": "组合布置股指期货对冲",
         "requirement": "future_hedge",
         "implemented": False,
-        "pending": "需要股指期货行情",
+        "pending": "工作台已有单日基差，尚无连续展期模拟",
     },
     {
         "key": "exposure_matrix",

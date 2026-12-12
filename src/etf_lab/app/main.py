@@ -357,7 +357,7 @@ def _render_analysis_tabs(result: dict[str, Any]) -> None:
         for (label, figure_names, block_keys), tab in zip(ANALYSIS_TABS, labels):
             with ui.tab_panel(tab):
                 if label in {"波动率与期权", "Delta-Gamma 复制"}:
-                    ui.label("教学模拟 · 未接入期货行情和真实期权链，理论价格不可用于交易。").classes("warn")
+                    ui.label("教学模拟 · 本面板仅作理论估算，历史期权链见浏览器工作台。").classes("warn")
                 elif label == "因子敞口":
                     ui.label("美股因子覆盖有限，请结合拟合优度 R² 阅读。").classes("muted")
                 elif label == "市场回顾":

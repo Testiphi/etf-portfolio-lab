@@ -552,3 +552,19 @@
 #riskBody h2{color:var(--fg);margin:14px 0 7px}
 .scrollTable{overflow:auto}
 #riskLab[open]{padding:16px;background:var(--panel);border-radius:12px;margin:10px 0}
+
+#studio #chainLab{background:var(--panel);padding:14px;border-radius:12px;margin:12px 0}
+#chainLab summary,#chainLab h2{color:var(--fg)}
+#chainLab h2{margin:16px 0 8px}
+#chainRows{max-height:370px}
+#chainRows thead{position:sticky;top:0;z-index:2}
+#chainLab table :is(th,td){padding:8px 6px;font-size:12px;white-space:nowrap}
+#chainLab table :is(th,td):first-child{position:sticky;left:0;background:var(--panel);color:var(--fg)}
+#chainLab table td{color:var(--fg)}
+
+#studio #health,#studio #events,#studio #riskLab,#studio #chainLab {overflow-wrap:anywhere;min-width:0;max-width:100%}
+#studio .scrollTable {max-width:100%;overflow-x:auto}
+#studio #matched {width:auto}
+#studio #events label:has(#matched){align-self:center}
+#studio #chainLab .settings {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:1150px){#studio #chainLab .settings{grid-template-columns:repeat(4,minmax(0,1fr))}}

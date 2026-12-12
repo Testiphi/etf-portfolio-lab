@@ -626,7 +626,7 @@ def _duration_tables(result: Mapping[str, Any]) -> str:
 def _derivatives_block(nav: pd.Series, aligned: pd.DataFrame, rf_annual: float) -> dict[str, Any]:
     """波动率期限结构 + 保护成本表（买保险要花多少钱）。
 
-    **必须说清的边界**：本项目没有期权行情，因此这里全部是**历史波动率**下的理论值，
+    **必须说清的边界**：本面板未使用期权行情，因此这里全部是**历史波动率**下的理论值，
     不是市场报价的隐含波动率。隐含波动率是市场对未来波动的定价，
     市场恐慌时它远高于历史波动率——这正是"最需要保险时保险最贵"的来源。
     把这个区别写清楚，比多给几个希腊字母重要。
@@ -659,7 +659,7 @@ def _derivatives_block(nav: pd.Series, aligned: pd.DataFrame, rf_annual: float) 
             "implied_vol_available": False,
             "note": (
                 "波动率取自历史波动率（不同回看窗口），Greeks 是在该假设下的理论值；"
-                "隐含波动率需要期权行情，本项目尚未接入"
+                "历史 IO 隐含波动率见浏览器工作台"
             ),
         }
     except Exception:  # noqa: BLE001 - 期权模块算不出来不应影响其它面板
@@ -1452,7 +1452,7 @@ def render_dashboard(
             theme.panel("事件与组合表现", _episodes_block(result), span=12),
         ))
         + group("simulation", grid(
-            notice("仅供教学模拟。尚未接入期货行情和真实期权链，理论价格不可用于交易。"),
+            notice("仅供教学模拟。本面板使用历史波动率。独立的股指期货和真实期权链历史快照见工作台。"),
             plot(figures.fig_vol_term_structure, "历史波动率", 5, note="不同回看窗口"),
             plot(figures.fig_protection_curve, "认沽期权保护成本", 7, note="理论值"),
             theme.panel("保护成本与 Greeks", _derivatives_table(result), span=12),
@@ -1606,7 +1606,7 @@ def render_about(
         ("缺失值", "价格不填充，仅保留组合各标的都有价格的日期；区间损失见组合样本覆盖。"),
         ("风险贡献", "成分 VaR 的欧拉分解，使用正态近似。"),
         ("汇率与现金", "已接入汇率与国债曲线；人民币现金按短端计息，美元现金默认不生息。跨境分析受交易时差与净值披露滞后影响。"),
-        ("期货与期权", "尚未接入真实期货基差、展期成本与期权链。保护成本、Greeks 和复制均为模型实验，不能视作市场报价。"),
+        ("期货与期权", "工作台提供 IF 基差与 IO 历史期权链，尚未接入真实期货滚动交易成本。保护成本、Greeks 和复制均为模型实验，不能视作市场报价。"),
     )
     rules_html = '<table><tbody>' + ''.join(
         f'<tr><td>{theme.esc(k)}</td><td class="prose-cell">{theme.esc(v)}</td></tr>' for k, v in rules

@@ -1,0 +1,18 @@
+<details id="chainLab">
+<summary>股指期货、期权链与隐含波动率曲面</summary>
+<p id="chainInfo"></p>
+<h2>IF 期货基差</h2><div id="futuresGrid" class="scrollTable"></div>
+<p>基差按期货收盘价减同日沪深 300 收盘价计算，单位为指数点。<a id="sourceDay" target="_blank" rel="noopener noreferrer">查看原始日报 ↗</a></p>
+<h2>IO 隐含波动率曲面</h2>
+<p>列为行权价 / 隐含远期，行对应到期月份。色阶越亮，隐含波动率越高。仅在相邻有效虚值合约间线性插值，不外推。</p>
+<div class="scrollTable" id="surface"></div>
+<h2>合约明细与模型敏感性</h2>
+<div class="settings">
+<label>到期月<select id="expiry"></select></label>
+<label>类型<select id="side"><option value="">全部</option><option value="C">看涨</option><option value="P">看跌</option></select></label>
+<label>成交筛选<select id="liquid"><option value="1">仅有成交</option><option value="">含零成交</option></select></label>
+<label>行权价搜索<input id="strike" type="search" placeholder="如 4400"></label>
+</div>
+<p id="termInfo"></p><div id="chainRows" class="scrollTable"></div>
+<p id="chainNote"></p><p>使用结算价反解欧式期权 IV，不含买卖盘口。取最接近现货的五组同行权价看涨与看跌合约，通过平价关系估计远期中位数，再推导隐含持有收益率。到期日按第三个周五估计，未校正交易所临时休市。Vega 按一个波动率百分点，Theta 按自然日。历史研究用途，不提供实时交易报价或下单。</p>
+</details>
