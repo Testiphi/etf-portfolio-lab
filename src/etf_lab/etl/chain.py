@@ -59,7 +59,9 @@ def parse(raw, day, spot, rate):
     for month, chain in sorted(by_month.items()):
         end = expiry(month)
         T = (end - day).days / 365
-        if T <= 0:
+        if T == 0:
+            continue
+        if T < 0:
             raise ValueError("到期日无效，请确认节假日调整")
         pairs = [k for k, v in chain.items() if len(v) == 2]
         if len(pairs) < 3:
@@ -90,6 +92,8 @@ def parse(raw, day, spot, rate):
         terms.append(
             dict(month=month, end=str(end), forward=forward, q=q, options=options)
         )
+    if not terms:
+        raise ValueError("缺少未到期合约")
     return dict(
         date=str(day),
         spot=spot,

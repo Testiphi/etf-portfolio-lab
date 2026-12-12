@@ -77,9 +77,9 @@ def align(local, us):
     )
 
 
-def build(folder, asof):
+def build(folder, asof, db_path=None, disclosure=None):
     out = dict(date=asof, models={}, holdings={}, hashes={})
-    with closing(repo.connect(read_only=True)) as con:
+    with closing(repo.connect(db_path, read_only=True)) as con:
         for key, series in SOURCES.items():
             path = folder / (series + ".csv")
             us = (
@@ -94,17 +94,20 @@ def build(folder, asof):
             ).df()
             local["date"] = local.date.astype("datetime64[ns]")
             us.observed = us.observed.astype("datetime64[ns]")
+            if us.observed.duplicated().any() or (us["index"] <= 0).any():
+                raise ValueError("美股因子日期重复或价格无效")
             model = attribution(align(local, us))
             if model["end"] != asof:
                 raise ValueError("因子尾日缺失")
             out["models"][key] = dict(series=series, **model)
             out["hashes"][series] = hashlib.sha256(path.read_bytes()).hexdigest()
+    out["holdings_date"] = disclosure or asof
     for key in ETF_PRESET:
         path = folder / (key + ".html")
         if path.exists():
             raw = path.read_bytes()
             try:
-                out["holdings"][key] = holdings(raw, asof)
+                out["holdings"][key] = holdings(raw, out["holdings_date"])
             except (ValueError, IndexError, TypeError):
                 continue
             out["hashes"][key] = hashlib.sha256(raw).hexdigest()

@@ -716,9 +716,19 @@
   const checkRows = m.health.map(([code, ...values]) => {
     const r = m.checks[code] || {};
     const period = r.first ? r.first + ' 至 ' + r.last : '—';
-    return [code, ...values, r.source || '—', period, r.overlap ?? '—', r.status || '无记录'];
+    return [
+      code,
+      ...values,
+      m.nav_dates[code] || '无记录',
+      r.source || '—',
+      period,
+      r.overlap ?? '—',
+      r.status || '无记录',
+    ];
   });
-  const count = checkRows.filter((r) => r.at(-1) === '重叠区间一致（阈值内）' && r[2] === m.last && r[6].endsWith(m.last)).length;
+  const count = checkRows.filter(
+    (r) => r.at(-1) === '重叠区间一致（阈值内）' && r[2] === m.last && r[7].endsWith(m.last),
+  ).length;
   $('freshness').textContent =
     '行情截至 ' +
     m.last +
@@ -728,20 +738,55 @@
     m.health.length +
     ' 只通过近期核验' +
     (age > 7 ? '　·　超过七天未更新' : '');
+  const navDays = Object.values(m.nav_dates).sort();
+  const navDate =
+    navDays.length && navDays[0] !== navDays.at(-1)
+      ? navDays[0].slice(5) + ' 至 ' + navDays.at(-1).slice(5)
+      : m.auxiliary.fund_nav;
   const dates = [
     ['ETF 行情', m.last],
-    ['基金净值', m.auxiliary.fund_nav],
+    ['基金净值末日', navDate],
     ['国债曲线', m.auxiliary.bond_yield],
     ['汇率', m.auxiliary.fx_rate],
-    ['穿透与归因', m.factors.date],
+    ['持仓披露', m.factors.holdings_date],
+    ['因子归因', m.factors.date],
     ['期货期权', m.chain.date],
   ];
+  const delayed = m.health
+    .filter(([key]) => !m.nav_dates[key] || m.nav_dates[key] < m.last)
+    .map(([key]) => key);
+  $('lagNote').textContent = delayed.length
+    ? '净值披露滞后　' +
+      delayed.map((code) => code + '（' + (m.nav_dates[code] || '无记录') + '）').join('、') +
+      '。回测按场内价格计算，折溢价仅比较同日数据。'
+    : '价格与最新净值日期一致。';
+  const stale = Object.entries(m.index_dates).filter(([, day]) => day < m.last);
+  $('indexLag').textContent = stale
+    .map(
+      ([code, day]) =>
+        (code === 'hkHSTECH' ? '恒生科技指数（非工作台基准）' : code) + ' 最近数据 ' + day,
+    )
+    .join(' · ');
   $('dataDates').innerHTML = dates
     .map(([label, day]) => '<div><small>' + label + '</small><b>' + esc(day) + '</b></div>')
     .join('');
-  $('revisions').textContent=m.revisions.map(r=>r.symbol+' · '+r.dates.join('、')+' 除息，每份 '+r.cash+' 元。核对 '+r.checked_days+' 个历史交易日，其中 '+r.raw_differences+' 日存在跨源原价差异，保留原始收盘价。').join(' ');
+  $('revisions').textContent = m.revisions
+    .map(
+      (r) =>
+        r.symbol +
+        ' · ' +
+        r.dates.join('、') +
+        ' 除息，每份 ' +
+        r.cash +
+        ' 元。核对 ' +
+        r.checked_days +
+        ' 个历史交易日，其中 ' +
+        r.raw_differences +
+        ' 日存在跨源原价差异，保留原始收盘价。',
+    )
+    .join(' ');
   $('healthTable').innerHTML =
-    '<table><thead><tr><th>ETF</th><th>首日</th><th>末日</th><th>有效日</th><th>缺口</th><th>本次来源</th><th>核验区间</th><th>重叠日</th><th>状态</th></tr></thead><tbody>' +
+    '<table><thead><tr><th>ETF</th><th>首日</th><th>末日</th><th>有效日</th><th>缺口</th><th>净值截至</th><th>本次来源</th><th>核验区间</th><th>重叠日</th><th>状态</th></tr></thead><tbody>' +
     checkRows
       .map((row) => '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>')
       .join('') +
@@ -764,8 +809,8 @@
     }
   }
   for (const button of buttons) button.onclick = () => selectTool(button.dataset.tool);
-  const initialView=new URLSearchParams(location.search).get('view');
-  selectTool(buttons.some(b=>b.dataset.tool===initialView)?initialView:'charts');
+  const initialView = new URLSearchParams(location.search).get('view');
+  selectTool(buttons.some((b) => b.dataset.tool === initialView) ? initialView : 'charts');
   load();
   wire();
   render();

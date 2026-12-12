@@ -63,7 +63,7 @@ function setupRisk({ $, m, active, esc, fmt }) {
     const rows = active().rows.filter((r) => r.w);
     $('riskLabel').textContent =
       active().name +
-      ' · 固定研究快照 ' +
+      ' · 持仓披露 ' + snapshot.holdings_date + ' · 归因截至 ' +
       snapshot.date +
       ' · 不随回测日期变化';
     if (Portfolio.sum(rows) !== 10000) {

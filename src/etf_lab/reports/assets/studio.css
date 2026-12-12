@@ -836,3 +836,35 @@
     font-size: 16px;
   }
 }
+
+#dataDates {
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
+#dataDates div {
+  padding: 10px;
+  background: var(--panel);
+  border-radius: 8px;
+}
+#dataDates b {
+  font-size: 13px;
+  margin-top: 5px;
+  font-weight: 500;
+}
+#healthTable table th:first-child,
+#healthTable table td:first-child {
+  position: sticky;
+  left: 0;
+  background: #152333;
+}
+@media (max-width: 400px) {
+  #dataDates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#studio #indexLag:not(:empty) {
+  color: var(--gold);
+}
+#studio #health p:empty {
+  display: none;
+}

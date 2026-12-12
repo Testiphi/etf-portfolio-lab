@@ -13,7 +13,6 @@ from urllib.parse import unquote, urlsplit
 
 import pandas as pd
 
-from etf_lab.content.announcements import public_events
 from etf_lab.data import repo, trendradar
 from etf_lab.presets import PRESETS
 from etf_lab.reports import browser, manifest, news, static_site as site, theme
@@ -54,7 +53,7 @@ def export_preset_prices(con, out_dir: Path) -> Path | None:
     return target
 
 
-def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: float | None, news_db: Path | None = None) -> Path:
+def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: float | None, news_db: Path | None = None, study=None) -> Path:
     """生成整站，返回输出目录。"""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -109,13 +108,15 @@ def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: floa
         (out / "about.html").write_text(site.render_about(counts=counts, data_version=data_version, data_quality=data_quality, results=results), encoding="utf-8")
         (out / ".nojekyll").write_text("", encoding="utf-8")
         export_preset_prices(con, out)
-        browser.export(con, out, results[0]["rf_annual"], data_version, site._page, snapshot)
+        summary = browser.export(con, out, results[0]["rf_annual"], data_version, site._page, snapshot, study)
 
+        event_count=summary.pop("public_events")
+        latest_event=summary.pop("latest_announcement")
         manifest.write_manifest(
             out, db_path=Path(db_path) if db_path is not None else repo.DEFAULT_DB_PATH,
-            data_version=data_version, specs=PRESETS, results=results, failures=failures,
+            data_version=data_version, specs=PRESETS, results=results, failures=failures, research=summary,
             news_info={"date": snapshot.date, "items": len(snapshot.items),
-                       "public_events":len(public_events()),"latest_announcement":max(x["date"] for x in public_events()),
+                       "public_events":event_count,"latest_announcement":latest_event,
                        "source": "TrendRadar" if news_db else news.ARCHIVE,
                        "sha256": manifest.file_digest(news_db) if news_db and news_db.is_file() else None,
                        "archives": {p.stem:manifest.file_digest(p) for p in trendradar.daily_files(news_db)} if news_db else {}},
@@ -219,7 +220,7 @@ def _publish(staged: Path, out: Path, backup: Path) -> None:
         raise
 
 
-def build(out_dir: str | Path = "docs", db_path: str | Path | None = None, rf_annual: float | None = None, *, news_db: Path | None = None) -> Path:
+def build(out_dir: str | Path = "docs", db_path: str | Path | None = None, rf_annual: float | None = None, *, news_db: Path | None = None, study=None) -> Path:
     out = Path(out_dir).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".etf-build-", dir=out.parent)).resolve()
@@ -229,7 +230,7 @@ def build(out_dir: str | Path = "docs", db_path: str | Path | None = None, rf_an
     keep_backup = False
     try:
         staged = work / "site"
-        _build_into(staged, db_path, rf_annual, news_db)
+        _build_into(staged, db_path, rf_annual, news_db, study)
         validate_bundle(staged)
         _publish(staged, out, work / "backup")
     except PublicationRecoveryError:

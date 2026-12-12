@@ -37,7 +37,7 @@ ASSETS = (
 )
 
 
-def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
+def export(con, out: Path, rf: float, version: str, page, snapshot, study=None) -> dict:
     assets = Path(__file__).with_name("assets")
     for name in ASSETS:
         shutil.copyfile(assets / name, out / "assets" / name)
@@ -92,6 +92,22 @@ def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
         for item in snapshot.items
     ]
     events.extend(public_events())
+    if study is None:
+        study = {
+            k: json.loads((assets / (k + ".json")).read_text(encoding="utf8"))
+            for k in ("chain", "factors", "feed")
+        }
+    if max(
+        study["chain"]["date"],
+        study["factors"]["date"],
+        study["factors"]["holdings_date"],
+    ) > str(days[-1]):
+        raise ValueError("研究快照晚于价格库，请使用对应日期的全源副本")
+    urls = {e["url"] for e in events}
+    for event in study["feed"]:
+        if event["url"] not in urls:
+            events.append(event)
+            urls.add(event["url"])
     events.sort(key=lambda e: (e["date"], e["seen"]), reverse=True)
     revisions = []
     if con.execute(
@@ -117,16 +133,30 @@ def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
     meta = dict(
         revisions=sorted(revisions, key=lambda r: (r["symbol"], r["dates"])),
         health=health,
-        chain=json.loads((assets / "chain.json").read_text(encoding="utf8")),
+        chain=study["chain"],
         types={k: universe.ETF_PRESET[k]["asset_class"] for k in funds},
-        factors=json.loads((assets / "factors.json").read_text(encoding="utf8")),
-        events=events,
+        factors=study["factors"],
+        events=[event for event in events if event["date"] <= str(days[-1])],
         checks={
             r["symbol"]: {
                 k: r[k] for k in ("status", "source", "first", "last", "overlap")
             }
             for r in checks
             if r["symbol"] in funds
+        },
+        index_dates={
+            code: str(day)
+            for code, day in con.execute(
+                "SELECT index_code,max(date) FROM index_price GROUP BY index_code"
+            ).fetchall()
+            if code in universe.INDEX_PRESET
+        },
+        nav_dates={
+            code: str(day)
+            for code, day in con.execute(
+                "SELECT symbol,max(date) FROM fund_nav GROUP BY symbol"
+            ).fetchall()
+            if code in funds
         },
         auxiliary={
             table: str(
@@ -167,4 +197,20 @@ def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
             "自定义与对比 · ETF Portfolio Lab", body, active="lab", data_version=version
         ),
         encoding="utf8",
+    )
+    events = meta["events"]
+    return dict(
+        dates=dict(
+            **meta["auxiliary"],
+            prices=meta["last"],
+            chain=study["chain"]["date"],
+            factors=study["factors"]["date"],
+            holdings=study["factors"]["holdings_date"],
+        ),
+        nav_dates=meta["nav_dates"],
+        index_dates=meta["index_dates"],
+        public_events=sum(e["kind"] == "公告" for e in events),
+        latest_announcement=max(e["date"] for e in events if e["kind"] == "公告"),
+        chain_source=study["chain"]["sha256"],
+        factor_sources=study["factors"]["hashes"],
     )

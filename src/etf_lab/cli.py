@@ -82,7 +82,13 @@ def cmd_info(args: argparse.Namespace) -> int:
 def cmd_build_site(args: argparse.Namespace) -> int:
     from etf_lab.reports import static_site
 
-    out = static_site.build(out_dir=Path(args.out), db_path=args.db, news_db=args.news_db)
+    if args.current:
+        from etf_lab.pipeline import current
+        from etf_lab.reports import site_builder
+        db,study=current()
+        out=site_builder.build(args.out, db_path=db, news_db=args.news_db, study=study)
+    else:
+        out = static_site.build(out_dir=Path(args.out), db_path=args.db, news_db=args.news_db)
     print(f"静态站已生成：{out}")
     return 0
 
@@ -116,7 +122,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_site = sub.add_parser("build-site", help="生成静态站（路线 A）")
     p_site.add_argument("--out", default="docs")
-    p_site.add_argument("--db", default=None)
+    source=p_site.add_mutually_exclusive_group()
+    source.add_argument("--db", default=None)
+    source.add_argument("--current",action="store_true",help="从最近成功的全源批次重建并核验摘要")
     p_site.add_argument("--news-db", type=Path, help="TrendRadar 单日日库或 output/news 目录（最多 31 日，只读）")
     p_site.set_defaults(func=cmd_build_site)
 
