@@ -4,13 +4,18 @@
 
 打开工作台，点 **复制并对比**，再拖动副本的权重。两组使用相同交易日和基准，原组合保留。继续进入「组合优化」，可以检验训练期选出的权重在后续行情中的表现。
 
-**1.0.0rc2 · 候选版**　[验收记录](ACCEPTANCE-1.0.0rc2.md) · [架构](ARCHITECTURE.md) · [开发指南](DEVELOPMENT.md) · [分发范围](DATA-RIGHTS.md)
+**1.0.0rc3 · 候选版**　[验收记录](ACCEPTANCE-1.0.0rc3.md) · [架构](ARCHITECTURE.md) · [开发指南](DEVELOPMENT.md) · [分发范围](DATA-RIGHTS.md)
 
-![使用模拟资产演示组合调权与回测](assets/rc2/demo.png)
+![使用模拟资产演示组合调权与回测](assets/rc3/demo.png)
 
 ## 先试一下
 
 [打开工作台](https://testiphi.github.io/etf-portfolio-lab/lab.html) · [浏览公式与知识库](https://testiphi.github.io/etf-portfolio-lab/concepts.html)
+
+首次打开可选「试调副本」或「自己选标的」。回访时直接恢复工作区。
+
+- **逐日读图**　用 Tab 聚焦走势图，方向键移动一个交易日，Page Up / Page Down 移动 20 日，Home / End 跳到首尾，Esc 收起读数。
+- **打印回测**　在「走势」中选择「打印报告」，可保存为 PDF。报告包含全部参与比较的组合、所选基准和目标权重，即使图例暂时隐藏了曲线。对外分享前请检查组合名称。
 
 在工作台展开「计算口径与使用范围」或优化面板的「约束与计算假设」，点击「查看公式」。公式由 LaTeX 预编译，离线打开也能阅读。
 

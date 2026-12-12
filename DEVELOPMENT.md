@@ -1,6 +1,6 @@
 # 开发、数据与运行指南
 
-[返回项目首页](README.md) · [RC2 验收](ACCEPTANCE-1.0.0rc2.md) · [RC1 验收](ACCEPTANCE-1.0.0rc1.md) · [数据与分发](DATA-RIGHTS.md)
+[返回项目首页](README.md) · [RC3 验收](ACCEPTANCE-1.0.0rc3.md) · [RC2 验收](ACCEPTANCE-1.0.0rc2.md) · [RC1 验收](ACCEPTANCE-1.0.0rc1.md) · [数据与分发](DATA-RIGHTS.md)
 
 ## 多源研究
 
