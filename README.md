@@ -1,10 +1,10 @@
 # ETF Portfolio Lab · ETF 组合实验室
 
-**v0.2 浏览器工作台**支持 14 只 ETF、6 个基准和最多 4 组同期回测。打开下载目录中的 [docs/lab.html](docs/lab.html) 即可使用，无需安装 Python 或注册。在线地址以 GitHub Pages 实际部署版本为准。
+**v0.3 浏览器工作台**支持 14 只 ETF、6 个基准和最多 4 组同期回测。打开下载目录中的 [docs/lab.html](docs/lab.html) 即可使用，无需安装 Python 或注册。在线地址以 GitHub Pages 实际部署版本为准。
 
-[示例报告](docs/index.html) · [在线站点](https://testiphi.github.io/etf-portfolio-lab/) · [架构](ARCHITECTURE.md) · [验收与性能](ACCEPTANCE-v0.2.md) · [构建清单](docs/build-manifest.json)
+[示例报告](docs/index.html) · [在线站点](https://testiphi.github.io/etf-portfolio-lab/) · [架构](ARCHITECTURE.md) · [验收与性能](ACCEPTANCE-v0.3.md) · [构建清单](docs/build-manifest.json)
 
-![浏览器组合编辑与历史回测](assets/v02/editor.png)
+![浏览器组合编辑与历史回测](assets/v03/editor.png)
 
 ### 第一次使用
 
@@ -14,7 +14,16 @@
 
 组合保存在当前浏览器，最多 16 组。单页内可撤销或恢复最近 50 次编辑。「分享配置」只带代码、比例、策略、基准和日期参数。链接接收者能看到这些内容。预览不会覆盖本地组合。通过文件打开时，部分浏览器会限制存储，生成的公开链接需在对应版本上线后使用。
 
-[桌面对比](assets/v02/compare.png) · [手机编辑](assets/v02/phone.png) · [手机对比](assets/v02/phone-compare.png)
+[桌面对比](assets/v03/compare.png) · [手机编辑](assets/v03/phone.png) · [手机对比](assets/v03/phone-compare.png)
+
+## 组合优化与样本外验证
+
+打开 [工作台](docs/lab.html)，在日期控件下展开「组合优化与样本外验证」，点击「运行优化」。研究使用编辑器中的全部 ETF，包括权重为零的候选。设置单项上下限或锁定指定仓位，比较最小方差、最大夏普和风险平价。若权重约束排除了等风险解，页面会说明原因。
+
+- **首期训练**展示有效前沿、模型年化收益与风险贡献。「复制首期权重并对比」会新建组合，原组合保留。静态对比包含训练期。
+- **样本外**使用后续交易日，默认每 63 个交易日用过去 252 个日收益重新估计，逐次扣除交易成本。展开调仓记录可核对每个窗口。研究参数仅在当前页面生效，不随组合分享。
+
+[桌面研究截图](assets/v03/research-1440.png) · [手机研究截图](assets/v03/research-390.png) · [数值与回测核验](ACCEPTANCE-v0.3.md)
 
 ## 从一个问题开始
 
@@ -29,7 +38,7 @@
 | 情景实验 | 波动率、期权理论定价、动态复制与蒙特卡洛模拟 |
 | 数据覆盖 | 样本缺口、模块状态和采集校验入口 |
 
-**仅供研究与教学。** 组合权重由示例或用户指定，自动优化尚未实现。期货行情和真实期权链未接入。保护成本、Greeks 和对冲实验不能用于实盘报价或下单。历史结果不代表未来表现，不构成投资建议。
+**仅供研究与教学。** 优化结果依赖样本区间、收益假设和约束，不能作为买卖建议。期货行情和真实期权链未接入。保护成本、Greeks 和对冲实验不能用于实盘报价或下单。历史结果不代表未来表现，不构成投资建议。
 
 直接打开下载后的 `docs/index.html` 即可离线浏览。图表资源按组合加载，原文链接需要联网。本地分析无需登录，保存组合才需账号。账号数据保存在独立的 `data/users.duckdb` 中。当前登录功能缺少限流和口令找回，面向本地使用。
 
@@ -96,7 +105,7 @@ uv pip install --python .venv\Scripts\python.exe --no-deps -e . `
 前端故障路径测试使用 Node.js 内置测试运行器，无需 npm 安装依赖：
 
 ```powershell
-node --test tests/test_lab_runtime.cjs tests/test_browser_engine.cjs
+node --test tests/test_lab_runtime.cjs tests/test_browser_engine.cjs tests/test_optimizer.cjs
 ```
 
 维护依赖声明后，在 Windows / Python 3.12 下重新生成锁定文件并运行测试。保留已有版本的命令如下；有意升级时移除 `--constraints requirements.lock`：
@@ -138,7 +147,7 @@ src/etf_lab/
 │   ├── derivatives.py # 期权定价、Greeks、隐含波动率反解
 │   ├── rates.py       # 无风险利率、久期回归、利率冲击情景
 │   ├── episodes.py    # 历史情节重放（区间统计与覆盖度）
-│   ├── optimize.py    # 组合优化（规划中）
+│   ├── optimize.py    # 组合优化的独立数值参照
 │   └── hedge.py       # Delta-Gamma 复制与再平衡频率（Boyle–Emanuel 标度律）
 ├── data/          # DuckDB 读写与 TrendRadar 日库只读适配
 ├── etl/           # 采集：tencent（主）/ sohu（校验）/ fund_nav / bond_yield / eastmoney（备用）
@@ -222,7 +231,7 @@ src/etf_lab/
 - [ ] 对接 [etf-tracker](https://github.com/Testiphi/etf-tracker) 的基金净值和指数快照，按代码、数据类型和交易日对齐，保留来源与核验状态
 - [ ] 补充美股因子、真实期货与期权链，分别验证时间、合约和报价口径
 - [ ] M7 压力测试（把历史情节推广到自定义冲击）
-- [ ] M7 组合优化（`core/optimize.py`，尚未实现）
+- [x] M7 组合优化、有效前沿、等风险贡献和滚动样本外评估
 - [x] M8 Delta-Gamma 复制与再平衡频率（`core/hedge.py`）：误差 ∝ √Δt、成本 ∝ 1/Δt，
       模拟与 Boyle–Emanuel 解析预期的比值 1.06~1.15，最优频率随成本水平移动
 - [x] M9 现金与外币现金：人民币现金（按曲线计息）、美元现金（汇率 + 可选利率假设），
