@@ -547,3 +547,8 @@
 }
 
 #stories article{border-bottom:1px solid var(--line);padding:12px 0} #stories a{font-size:16px} #stories p{margin:3px 0} #events summary{color:var(--fg)}
+
+#riskLab summary{color:var(--fg)}
+#riskBody h2{color:var(--fg);margin:14px 0 7px}
+.scrollTable{overflow:auto}
+#riskLab[open]{padding:16px;background:var(--panel);border-radius:12px;margin:10px 0}

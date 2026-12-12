@@ -36,6 +36,7 @@
     timer,
     sent;
   const timing = (window.labTimings = { samples: [], started: performance.now() });
+  const drawRisk=setupRisk({$,m,active:()=>active(),esc,fmt});
   const showEvents = setupEvents({$,m,esc,fmt});
   const display = createResults({ $, m, esc, bp, fmt, timing });
   const active = () => state.list[state.active];
@@ -611,6 +612,7 @@
         r.name += ' · ' + (ids()[j] + 1);
     });
     display(result, state, ids());
+    drawRisk();
     showEvents(result,active(),ids().indexOf(state.active));
     const render = performance.now() - t;
     timing.samples.push({

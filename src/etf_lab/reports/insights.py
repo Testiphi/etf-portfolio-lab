@@ -301,7 +301,7 @@ UNLOCK_CATALOG: tuple[dict[str, Any], ...] = (
         "trigger": "组合含跨境 ETF",
         "requirement": "cross_border",
         "implemented": False,
-        "pending": "已有汇率序列，尚未拆分跨境收益。",
+        "pending": "工作台提供两个美股 ETF 的固定窗口归因。这里未做全组合分解。",
     },
     {
         "key": "duration",

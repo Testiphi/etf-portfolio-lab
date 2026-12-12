@@ -21,7 +21,7 @@ def source_digest(root: Path) -> str:
     """按相对路径与文本内容散列，忽略平台换行差异。"""
     digest = hashlib.sha256()
     for path in sorted(root.rglob("*")):
-        if path.is_file() and path.suffix in {".py", ".js", ".css", ".html", ".sql"}:
+        if path.is_file() and path.suffix in {".py", ".js", ".css", ".html", ".json", ".sql"}:
             digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0")
             digest.update(path.read_text(encoding="utf-8").encode("utf-8") + b"\0")
     return digest.hexdigest()

@@ -18,7 +18,9 @@ BENCHMARKS = {
     "000012": "上证国债指数",
 }
 ASSETS = (
-    "events.js", "engine.js",
+    "exposure.js",
+    "events.js",
+    "engine.js",
     "optimizer.js",
     "walk.js",
     "research.js",
@@ -83,6 +85,8 @@ def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
         )
     meta = dict(
         health=health,
+        types={k: universe.ETF_PRESET[k]["asset_class"] for k in funds},
+        factors=json.loads((assets / "factors.json").read_text(encoding="utf8")),
         events=[dict(date=snapshot.date, **asdict(item)) for item in snapshot.items],
         first=str(days[0]),
         last=str(days[-1]),
@@ -102,7 +106,12 @@ def export(con, out: Path, rf: float, version: str, page, snapshot) -> None:
     body = body.replace(
         "__RESEARCH__", (assets / "opt.html").read_text(encoding="utf8")
     )
-    body = body.replace("__EVENTS__", (assets/"events.html").read_text(encoding="utf8"))
+    body = body.replace(
+        "__EXPOSURE__", (assets / "exposure.html").read_text(encoding="utf8")
+    )
+    body = body.replace(
+        "__EVENTS__", (assets / "events.html").read_text(encoding="utf8")
+    )
     body = body.replace(
         "__META__", json.dumps(meta, ensure_ascii=False).replace("<", r"\u003c")
     )
