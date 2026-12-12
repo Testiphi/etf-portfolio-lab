@@ -82,7 +82,7 @@ def cmd_info(args: argparse.Namespace) -> int:
 def cmd_build_site(args: argparse.Namespace) -> int:
     from etf_lab.reports import static_site
 
-    out = static_site.build(out_dir=Path(args.out), db_path=args.db)
+    out = static_site.build(out_dir=Path(args.out), db_path=args.db, news_db=args.news_db)
     print(f"静态站已生成：{out}")
     return 0
 
@@ -117,6 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_site = sub.add_parser("build-site", help="生成静态站（路线 A）")
     p_site.add_argument("--out", default="docs")
     p_site.add_argument("--db", default=None)
+    p_site.add_argument("--news-db", type=Path, help="TrendRadar 的 output/news/YYYY-MM-DD.db（只读）")
     p_site.set_defaults(func=cmd_build_site)
 
     p_app = sub.add_parser("app", help="启动 NiceGUI 应用（路线 C）")

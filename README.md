@@ -1,53 +1,45 @@
-# ETF Portfolio Lab · 组合数值实验室
+# ETF Portfolio Lab · ETF 组合实验室
 
-> **教育用途声明**：本项目是一个**教学与工具演示**项目，目的是帮助使用者理解收益、风险、对冲等
-> 数字**是怎么算出来的、代表什么、在什么情况下会误导人**。
-> 本站**不提供投资建议、不推荐任何标的、不构成任何收益承诺**。
-> 所有回测与模拟结果都是**特定假设下的历史统计**，不代表未来表现。
-> 项目维护者不是持牌投资顾问，使用本项目产生的任何决策及其后果由使用者自行承担。
+用同一套 Python 引擎探索 ETF 的历史收益、风险来源与定投表现。静态报告可离线查看，本地应用支持调整权重、再平衡规则和投入计划。
 
----
+[在线报告](https://testiphi.github.io/etf-portfolio-lab/) · [离线入口](docs/index.html) · [计算与架构](ARCHITECTURE.md) · [构建清单](docs/build-manifest.json)
 
-## 在线访问
+![股债金组合的核心指标、净值、回撤与目标权重](assets/overview.png)
 
-**<https://testiphi.github.io/etf-portfolio-lab/>** —— 路线 A 的静态站，零服务器、零备案。
+## 从一个问题开始
 
-也可以直接双击本仓库的 `docs/index.html` **离线打开**：图表数据外置成相对路径的
-**脚本文件**（而不是用 `fetch()` 读 JSON），因此 `file://` 协议下同样能正常渲染。
-首屏只装载当前档位的数据，切换组合时再按需加载。
+股票只占组合的一半，会贡献多少风险？打开「股债金」，先看目标权重，再到「风险归因」比较成分 VaR。切换组合时保留当前分区，注意各组样本起止日可能不同。
 
----
+| 分区 | 可以查看 |
+|---|---|
+| 概览、风险归因 | 净值与回撤、目标配置、收益贡献、风险集中度和再平衡对比 |
+| 定投表现 | 累计投入、期末市值、XIRR 和时间加权收益 |
+| 敞口与利率 | RBSA 因子拟合、国债曲线和久期情景。美股因子覆盖有限 |
+| 市场回顾 | 带出处的历史财经快照、事件区间内的组合与基准表现 |
+| 情景实验 | 波动率、期权理论定价、动态复制与蒙特卡洛模拟 |
+| 数据覆盖 | 样本缺口、模块状态和采集校验入口 |
 
-面向 A 股指数 ETF 的组合诊断与数值实验工具：输入你持有的 ETF、仓位与定投计划，
-得到历史上的年化收益区间、风险敞口、回撤特征、对冲方案成本、可加入的新板块以及调仓方向。
+**仅供研究与教学。** 组合权重由示例或用户指定，自动优化尚未实现。期货行情和真实期权链未接入。保护成本、Greeks 和对冲实验不能用于实盘报价或下单。历史结果不代表未来表现，不构成投资建议。
 
-**匿名优先。** 三条路线里的**全部分析功能都不需要登录**；登录只做一件事——
-把你自己配好的组合存下来（`data/users.duckdb`，与行情库分开）。匿名状态下不落盘任何一行。
-账号口令用 PBKDF2-HMAC-SHA256 加盐存储，但这**不是一套加固过的账号系统**：
-没有登录限流与口令找回，公网部署必须走 HTTPS。
+直接打开下载后的 `docs/index.html` 即可离线浏览。图表资源按组合加载，原文链接需要联网。本地分析无需登录，保存组合才需账号。账号数据保存在独立的 `data/users.duckdb` 中。当前登录功能缺少限流和口令找回，面向本地使用。
 
----
+## 财经快照
 
-**设计主张：核心数字优先，说明按需展开。** 首页先展示四项核心指标、数据触发的提醒与净值曲线，其余指标折叠保留。通过页内导航查看风险与归因、定投、敞口与利率、情景实验和数据覆盖。页面保留深色密集仪表盘——指标键盘、净值与水下曲线、
-收益归因（对数贡献）、权重 vs 风险贡献、回撤最深五段、定投三种收益率口径、滚动夏普、
-各标的单独持有、RBSA 因子敞口矩阵、利率环境与无风险利率、久期与利率冲击、
-再平衡规则的影响、历史波动率期限结构、保护成本与 Greeks、蒙特卡洛四模型对比、历史情节重放。
+默认示例摘自 [Testiphi/TrendRadar 的 2025-12-26 日库](https://github.com/Testiphi/TrendRadar/blob/5f164d47a9ed2a98fed6eb304021441218305411/output/news/2025-12-26.db)，保留四条简写标题与原文链接。可选参数 `--news-db` 让静态报告改用指定日库，需先按下方步骤准备依赖和行情库。
 
-公式与「什么时候会骗人」藏在数字里的 `<details>` 后面，**点开才出现**；
-而知识点的浮现由**你的组合算出来的数据**触发（例如「510300 占 50% 权重却贡献 94% 风险」
-会自动冒出来，并给出成分 VaR 的解释）。配出特定结构还会解锁对应模块——
-**含债券才解锁久期与利率冲击**，含跨境才解锁汇率贡献。
-已实现模块与锁定模块在页面上都写明状态，**不假装覆盖**。
+```powershell
+.venv\Scripts\python.exe -m etf_lab.cli build-site --news-db ..\TrendRadar\output\news\2025-12-27.db
+```
 
----
+适配器按 [TrendRadar 的热榜表结构](https://github.com/sansan0/TrendRadar/blob/master/trendradar/storage/schema.sql) 只读查询。日期来自文件名，时刻为当日首次抓取时间，不代表文章发布时间。仅从财联社和华尔街见闻筛选财经关键词，按标题或链接去重，最多展示六条。无匹配时显示空状态。快照不进入估值、回测或因果分析，程序不会自动抓取或发送邮件。
 
-## 三条路线与实现状态
+## 运行方式
 
 | 路线 | 形态 | 运行方式 | 适用场景 |
 |---|---|---|---|
-| **A** | 静态交互报告站 | Python 引擎离线算出结果 → 生成自包含 Plotly HTML → GitHub Pages | 零服务器、零备案、发给别人看 |
+| **A** | 静态交互报告站 | Python 引擎离线算出结果 → 生成自包含 Plotly HTML → GitHub Pages | 离线查看或分享 |
 | **B** | 浏览器内计算 | 同一份 `core/` 用 Pyodide 在浏览器里跑 | 永久零服务器但可交互重算（评估中） |
-| **C** | 实算应用 | NiceGUI 单进程 + 计算/界面分离 + 进程池 + DuckDB | 真正改参数即时重算，部署在国内 ECS |
+| **C** | 实算应用 | NiceGUI 单进程 + 计算/界面分离 + 进程池 + DuckDB | 本地调参重算 |
 
 路线 A 已上线：**<https://testiphi.github.io/etf-portfolio-lab/>**（源在 `docs/`，推送 `main` 后自动部署）。
 
@@ -58,13 +50,13 @@
 ## 快速开始
 
 ```powershell
-# 1) Windows / Python 3.12：安装锁定的运行与开发依赖（含 NiceGUI，不含 akshare）
+# 1) Windows / Python 3.12：安装锁定的运行与开发依赖（含 NiceGUI 和 pytest）
 uv venv .venv --python 3.12
 uv pip install --python .venv\Scripts\python.exe --require-hashes -r requirements.lock `
-  --index-url https://mirrors.aliyun.com/pypi/simple/
+  --index-url https://pypi.org/simple/
 # 安装本项目及 etf-lab 入口；依赖已经由锁定文件安装，不重复解析。
 uv pip install --python .venv\Scripts\python.exe --no-deps -e . `
-  --index-url https://mirrors.aliyun.com/pypi/simple/
+  --index-url https://pypi.org/simple/
 
 # 2) 跑数值与渲染校验测试（数量以当次测试输出为准）
 .venv\Scripts\python.exe -m pytest -q
@@ -110,15 +102,11 @@ uv pip compile pyproject.toml --extra app --extra dev --python-version 3.12 --py
 
 图表加载失败或超时会在页面显示提示与“重试图表”按钮；成功加载的组合数据保留缓存，单张图绘制失败只重试尚未成功的图表。静态站仍支持双击离线打开。
 
-> **akshare 不是必需依赖**。主数据路径走 `etl/tencent.py` 的纯 HTTP 实现——akshare 依赖
-> `py_mini_racer`（内含 V8 二进制），杀毒软件会误报甚至直接杀进程，本项目就被卡巴斯基
-> 中断过一次。akshare 保留为可选的备用源（`pip install -e ".[data]"`）。
-
 ---
 
-## 架构契约（改代码前必读）
+## 架构约定
 
-多智能体/多人并行开发时，以下规则**不可违反**，否则模块会互相覆盖或结论不可复现：
+计算、数据访问和展示分层维护。
 
 1. **`core/` 是纯函数区**：不读数据库、不写文件、不 import 任何 UI、随机过程必须显式传 `seed`。
    取数由 `data/repo.py` 完成后把 DataFrame 传进来。
@@ -142,7 +130,7 @@ src/etf_lab/
 │   ├── episodes.py    # 历史情节重放（区间统计与覆盖度）
 │   ├── optimize.py    # 组合优化（规划中）
 │   └── hedge.py       # Delta-Gamma 复制与再平衡频率（Boyle–Emanuel 标度律）
-├── data/          # DuckDB schema 与读写层（唯一允许碰数据库的地方）
+├── data/          # DuckDB 读写与 TrendRadar 日库只读适配
 ├── etl/           # 采集：tencent（主）/ sohu（校验）/ fund_nav / bond_yield / eastmoney（备用）
 ├── reports/       # A 路线：分析/渲染 static_site，文件构建 site_builder，复现清单 manifest，前端 assets/
 ├── app/           # C 路线：NiceGUI 界面
@@ -220,6 +208,9 @@ src/etf_lab/
 - [x] M5 RBSA 敞口矩阵 + 加入板块的边际影响
 - [x] M6 登录保存组合（**匿名可用全部功能，登录只用于保存**；账号与组合存在独立的
       `data/users.duckdb`，与只读的行情库分开——原因见 ARCHITECTURE §10）
+- [x] 市场回顾，支持 TrendRadar 财经日库快照与历史事件区间对比
+- [ ] 对接 [etf-tracker](https://github.com/Testiphi/etf-tracker) 的基金净值和指数快照，按代码、数据类型和交易日对齐，保留来源与核验状态
+- [ ] 补充美股因子、真实期货与期权链，分别验证时间、合约和报价口径
 - [ ] M7 压力测试（把历史情节推广到自定义冲击）
 - [ ] M7 组合优化（`core/optimize.py`，尚未实现）
 - [x] M8 Delta-Gamma 复制与再平衡频率（`core/hedge.py`）：误差 ∝ √Δt、成本 ∝ 1/Δt，
@@ -235,4 +226,4 @@ src/etf_lab/
 
 ## 许可证
 
-MIT，见 [LICENSE](LICENSE)。**行情数据不随仓库分发**，请用采集脚本自行获取并遵守数据源条款。
+MIT，见 [LICENSE](LICENSE)。完整行情库不随仓库分发。静态站含示例价格与图表数据，使用前请核对相应数据源条款。

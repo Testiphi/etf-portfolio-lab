@@ -38,6 +38,7 @@ import secrets
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 from nicegui import app, ui
 
 from etf_lab import __version__, universe
@@ -47,7 +48,7 @@ from etf_lab.core import returns as returns_core
 from etf_lab.core import synthetic as synthetic_core
 from etf_lab.data import repo
 from etf_lab.presets import PRESETS, PRESETS_BY_KEY
-from etf_lab.reports import figures, insights as insights_mod, static_site
+from etf_lab.reports import figures, insights as insights_mod, news, static_site, theme
 from etf_lab.services import auth
 from etf_lab.services.jobs import compute_custom_job, compute_preset_job
 from etf_lab.services.pool import run_heavy
@@ -154,14 +155,16 @@ def _apply_definition(
         controls["usd_rate"].value = float(cash_payload["usd_annual_rate"])
 
 
-def _user_header() -> None:
+def _user_header(*, home: bool = False) -> None:
     """页头。
 
     **必须把"登录只用于保存"写在界面上**——否则访客会以为不登录就看不到东西，
     而本项目的定位恰恰是匿名可用全部功能。
     """
     with ui.row().classes("items-center gap-4"):
-        ui.link("← 返回首页", "/")
+        if not home:
+            ui.link("← 返回首页", "/")
+        ui.link("知识库", "/concepts")
         user = _current_user()
         if user:
             ui.label(f"已登录：{user}").classes("muted")
@@ -169,26 +172,48 @@ def _user_header() -> None:
             ui.link("退出", "/logout")
         else:
             ui.link("登录 / 注册", "/login")
-    ui.label("所有分析功能都无需登录；登录只用于保存你自己配好的组合。").classes("muted")
+    ui.label("免登录分析，保存组合时需登录。").classes("muted")
 
 CSS = """
-body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
-.metric-card { min-width: 150px; background:#151a22; border:1px solid #252c3a; }
-.formula { font-family: ui-monospace, Consolas, monospace; background:#0e1116; border:1px solid #252c3a;
-  color:#e8c07d; padding:5px 8px; border-radius:6px; font-size:12px; }
-.warn { color:#ff7a59; }
-.muted { color:#8b95a7; font-size:13px; }
-/* 注入的表格块（与静态站共用同一套 HTML）需要这些基础样式，
-   否则表格会挤在一起、数字对不齐，读起来比缺失更糟。 */
-html table { border-collapse: collapse; margin: 8px 0; width: 100%; font-size: 13px; }
-html th, html td { border: 1px solid #252c3a; padding: 4px 8px; text-align: right; }
-html th:first-child, html td:first-child { text-align: left; }
-html th { background: #151a22; color: #8b95a7; font-weight: 600; }
-html .note { color: #8b95a7; font-size: 12px; margin-top: 6px; line-height: 1.6; }
-html .ok { color: #3ddc97; }
-html .warn-text { color: #ff7a59; }
-html .badge { border-radius: 4px; padding: 1px 6px; font-size: 11px; }
-html .badge.pending { background: #3a2a1a; color: #e8c07d; }
+body.body--dark { background:#0b1019; color:#eaf1fa; font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif; }
+.nicegui-content { max-width:1180px; margin:auto; padding:28px 4%; gap:14px; }
+.nicegui-content a { color:#53debf; text-decoration:none; }
+.nicegui-content .q-card,.q-tab-panels,.q-panel { background:#131c29; }
+.nicegui-content .q-card,.q-tab-panels { border-radius:14px; border:1px solid #263346; box-shadow:none; }
+.nicegui-content .q-expansion-item { background:#131c29; border-radius:10px; }
+.nicegui-content .q-tab--active,.ok { color:#53debf; }
+.nicegui-content .q-field { max-width:100%; min-width:155px; }
+.nicegui-content .q-slider { min-width:110px; }
+.formula { font:13px/1.6 Consolas,monospace; background:#0b1019; color:#f2ba68; padding:8px; border-radius:6px; }
+.warn,.warn-text { color:#ff998e; }
+.muted,.note { color:#a5b7cc; font-size:13px; }
+.lab-grid,.lab-metrics,.weight-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; width:100%; }
+.lab-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.weight-grid { gap:12px 32px; }
+.weight-line { display:grid; grid-template-columns:minmax(140px,1.4fr) 1fr 48px; gap:14px; align-items:center; }
+.report-html { overflow-x:auto; width:100%; }
+.report-html table { border-collapse:collapse; margin:10px 0; width:100%; font-size:13px; }
+.report-html th,.report-html td { border-bottom:1px solid #263346; padding:9px; text-align:right; white-space:nowrap; }
+.report-html th:first-child,.report-html td:first-child,.report-html .prose-cell { text-align:left; }
+.report-html .prose-cell { white-space:normal; min-width:180px; }
+.report-html th { color:#a5b7cc; }
+.report-html summary { cursor:pointer; padding:10px 0; }
+.report-html .news-list { list-style:none; padding:0; }
+.report-html li { padding:9px 0; border-bottom:1px solid #263346; }
+.report-html li a { display:flex; flex-wrap:wrap; gap:8px 14px; }
+.report-html li span { color:#eaf1fa; }
+.report-html li small,.report-html li time { color:#a5b7cc; }
+@media (max-width:940px) {
+  .weight-grid { grid-template-columns:1fr; }
+  .lab-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:640px) {
+  .lab-grid { grid-template-columns:1fr; }
+  .weight-line { grid-template-columns:1fr 44px; gap:4px 12px; border-bottom:1px solid #263346; }
+  .weight-line>.nicegui-column { grid-column:1/-1; }
+  .nicegui-content .q-field { width:100%; }
+  .lab-metrics .q-card { padding:12px; }
+}
 """
 
 # 进程内缓存：key = f"{spec_key}|{data_version}"。小站点上这就够用；
@@ -261,7 +286,7 @@ def _metric_tiles(result: dict[str, Any]) -> None:
     tiles = [
         ("年化收益", _pct(m.get("annualized_return"))),
         ("年化波动", _pct(m.get("annualized_volatility"))),
-        ("夏普", _num(m.get("sharpe"))),
+        ("夏普比率", _num(m.get("sharpe"))),
         ("索提诺", _num(m.get("sortino"))),
         ("卡玛", _num(m.get("calmar"))),
         ("最大回撤", _pct(m.get("max_drawdown"))),
@@ -272,11 +297,16 @@ def _metric_tiles(result: dict[str, Any]) -> None:
         ("超额峰度", _num(m.get("excess_kurtosis"), 3)),
         ("样本交易日", str(m.get("n_obs"))),
     ]
-    with ui.row().classes("gap-3 flex-wrap"):
-        for label, value in tiles:
-            with ui.card().classes("metric-card items-center"):
-                ui.label(label).classes("muted")
-                ui.label(value).classes("text-xl font-semibold")
+    def show(items):
+        with ui.element("div").classes("lab-metrics"):
+            for label, value in items:
+                with ui.card().classes("gap-1"):
+                    ui.label(label).classes("muted")
+                    ui.label(value).classes("text-2xl font-semibold" + (" warn" if label == "最大回撤" else ""))
+
+    show(tiles[:3] + [tiles[5]])
+    with ui.expansion("更多指标").classes("w-full"):
+        show(tiles[3:5] + tiles[6:])
 
 
 def _pct(value: Any, digits: int = 2) -> str:
@@ -308,7 +338,7 @@ ANALYSIS_TABS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("波动率与期权", ("fig_vol_term_structure", "fig_protection_curve"), ("derivatives",)),
     ("蒙特卡洛", ("fig_mc_fan", "fig_mc_histogram", "fig_mc_convergence"), ("monte_carlo",)),
     ("Delta-Gamma 复制", ("fig_hedge_tradeoff",), ("hedge",)),
-    ("历史情节重放", ("fig_episodes",), ()),
+    ("市场回顾", ("fig_episodes",), ("episodes",)),
 )
 """应用侧的模块清单。
 
@@ -326,6 +356,12 @@ def _render_analysis_tabs(result: dict[str, Any]) -> None:
     with ui.tab_panels(tabs, value=labels[0]).classes("w-full"):
         for (label, figure_names, block_keys), tab in zip(ANALYSIS_TABS, labels):
             with ui.tab_panel(tab):
+                if label in {"波动率与期权", "Delta-Gamma 复制"}:
+                    ui.label("教学模拟 · 未接入期货行情和真实期权链，理论价格不可用于交易。").classes("warn")
+                elif label == "因子敞口":
+                    ui.label("美股因子覆盖有限，请结合拟合优度 R² 阅读。").classes("muted")
+                elif label == "市场回顾":
+                    ui.html(news.panel(news.SAMPLE)).classes("report-html")
                 rendered = False
                 for name in figure_names:
                     figure = getattr(figures, name)(result)
@@ -336,33 +372,31 @@ def _render_analysis_tabs(result: dict[str, Any]) -> None:
                 for key in block_keys:
                     html = blocks.get(key) or ""
                     if html.strip():
-                        ui.html(html)
+                        ui.html(html).classes("report-html")
                         rendered = True
                 if not rendered:
                     ui.label("该模块需要更多数据或特定持仓结构，当前不可用。").classes("muted")
 
 
 def _render_result(result: dict[str, Any]) -> None:
-    ui.label(f"{result['name']}｜{result['start']} ~ {result['end']}（{result['n_obs']} 个交易日）").classes("muted")
-    if result.get("question"):
-        ui.label(result["question"]).classes("text-lg")
+    ui.label(f"历史回测 · {result['start']} 至 {result['end']} · {result['n_obs']:,} 个交易日").classes("muted")
     if result.get("caveat"):
-        with ui.card().classes("bg-amber-50"):
-            ui.label(result["caveat"]).classes("text-sm")
+        with ui.expansion("样本与风险提示").classes("w-full"):
+            ui.label(result["caveat"].replace("**", "")).classes("text-sm")
     _metric_tiles(result)
     _render_analysis_tabs(result)
 
-    ui.label("洞察（由你的数据触发）").classes("text-xl font-semibold mt-6")
+    ui.label("组合提醒").classes("text-xl font-semibold mt-6")
     _insights_block(result)
-    ui.label("可解锁模块").classes("text-xl font-semibold mt-6")
-    _unlocks_block(result)
+    with ui.expansion("模块状态与限制").classes("w-full"):
+        ui.html(static_site.module_table(result)).classes("report-html")
 
 
 def _insights_block(result: dict[str, Any]) -> None:
     """洞察条：由数据触发，点开才展开知识与证据。"""
     found = insights_mod.evaluate(result)
     if not found:
-        ui.label("当前数据没有触发任何提醒——没有哪一项越过阈值，这本身也是一个结论。").classes("muted")
+        ui.label("当前组合未触发提醒。").classes("muted")
         return
     for item in found:
         color = "border-l-4 border-orange-500" if item.level == "warn" else "border-l-4 border-blue-500"
@@ -382,39 +416,6 @@ def _insights_block(result: dict[str, Any]) -> None:
                 ).classes("w-full")
 
 
-def _unlocks_block(result: dict[str, Any]) -> None:
-    """解锁清单：配出对应结构才会出现。"""
-    items = insights_mod.evaluate_unlocks(result.get("composition"))
-    triggered = sum(1 for i in items if i["triggered"])
-    ui.label(f"已触发 {triggered}/{len(items)} 个模块——知识是被你的组合问出来的，不是翻页找到的。").classes("muted")
-    with ui.row().classes("gap-3 flex-wrap"):
-        for item in items:
-            state = "已解锁" if item["triggered"] and item["implemented"] else ("已触发 · 待接入" if item["triggered"] else f"🔒 需{item['requirement_label']}")
-            color = "border-green-500" if item["triggered"] and item["implemented"] else ("border-yellow-500" if item["triggered"] else "border-gray-600")
-            with ui.card().classes(f"w-72 border {color}"):
-                ui.label(f"{item['title']}｜{state}").classes("font-semibold")
-                ui.label(f"触发条件：{item['trigger']}").classes("muted")
-                if item["triggered"] and not item["implemented"]:
-                    ui.label(f"待办：{item['pending']}").classes("warn")
-                if item["triggered"]:
-                    with ui.expansion("先了解这个概念").classes("w-full"):
-                        card = teaching.card(item["card"])
-                        ui.label(card["title"]).classes("font-semibold")
-                        ui.html(f'<div class="formula">{card["formula"]}</div>')
-                        ui.label(card["means"])
-                        ui.label(card["misleads"]).classes("warn")
-
-
-def _concept_cards(keys: list[str]) -> None:
-    for key in keys:
-        card = teaching.card(key)
-        with ui.card().classes("w-full"):
-            ui.label(card["title"]).classes("text-lg font-semibold")
-            ui.html(f'<div class="formula">{card["formula"]}</div>')
-            ui.label(f"说明什么：{card['means']}")
-            ui.label(f"什么时候会骗人：{card['misleads']}").classes("warn")
-
-
 def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = None) -> None:
     """启动应用。"""
     # shared=True 是必需的：用了 ui.page 之后，全局作用域注入的样式必须显式声明为共享，
@@ -424,34 +425,28 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
     @ui.page("/")
     def home() -> None:
         ui.dark_mode().enable()
-        ui.label("ETF 组合数值实验室").classes("text-3xl font-bold")
-        ui.label("不是告诉你买什么，而是让你看清那些数字怎么算、代表什么、什么时候会骗你。").classes("text-lg")
-        _user_header()
-        with ui.card().classes("bg-red-50 w-full"):
-            ui.label(teaching.DISCLAIMER).classes("text-sm")
-        ui.label("示例组合").classes("text-xl font-semibold mt-4")
-        for spec in PRESETS:
-            with ui.card().classes("w-full"):
-                ui.link(spec.name, f"/preset/{spec.key}").classes("text-lg")
-                ui.label(spec.question).classes("muted")
-        ui.label("自定义实验室").classes("text-xl font-semibold mt-4")
-        ui.link("打开实验室：拖动权重，看风险与收益怎么变", "/lab")
-        counts = _counts(db_path)
-        ui.label("数据底座").classes("text-xl font-semibold mt-4")
-        ui.table(
-            columns=[
-                {"name": "table", "label": "表", "field": "table", "align": "left"},
-                {"name": "rows", "label": "行数", "field": "rows"},
-            ],
-            rows=[{"table": k, "rows": f"{v:,}"} for k, v in counts.items() if v],
-        ).classes("w-96")
-        ui.label(
-            f"数据版本 {_data_version(db_path)}｜本应用与静态报告站共用同一套计算代码｜版本 {__version__}"
-        ).classes("muted")
-        ui.label(
-            "部署说明：NiceGUI 要求浏览器粘住最初服务它的进程，因此只能单进程运行；"
-            "将来扩容需要 sticky session 与 Redis，而不是简单加 worker。"
-        ).classes("muted")
+        ui.label("ETF Portfolio Lab").classes("text-3xl font-bold")
+        _user_header(home=True)
+        with ui.row().classes("items-center justify-between w-full"):
+            ui.label("示例组合").classes("text-xl font-semibold")
+            ui.button("自定义组合", icon="add", on_click=lambda: ui.navigate.to("/lab")).props("outline color=teal-4")
+        with ui.element("div").classes("lab-grid"):
+            for spec in PRESETS:
+                with ui.card().classes("w-full"):
+                    ui.link(spec.name + " →", f"/preset/{spec.key}").classes("text-lg font-semibold")
+                    ui.label(spec.question)
+                    ui.label("  ·  ".join(f"{key}  {value:.0%}" for key, value in spec.weights.items())).classes("muted")
+        with ui.expansion("本地数据与版本").classes("w-full"):
+            counts = _counts(db_path)
+            ui.label(f"数据版本 {_data_version(db_path)} · 应用 {__version__}").classes("muted")
+            ui.table(
+                columns=[
+                    {"name": "table", "label": "数据表", "field": "table", "align": "left"},
+                    {"name": "rows", "label": "行数", "field": "rows"},
+                ],
+                rows=[{"table": k, "rows": f"{v:,}"} for k, v in counts.items() if v],
+            ).classes("w-full")
+        ui.label("仅供研究与教学。历史表现不代表未来收益，不构成投资建议。").classes("muted")
 
     @ui.page("/preset/{key}", response_timeout=PRESET_PAGE_TIMEOUT)
     async def preset_page(key: str) -> None:
@@ -487,7 +482,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
         with ui.card().classes("w-full"):
             ui.label("保存这个组合").classes("text-lg")
             if not user:
-                ui.label("登录后可以把当前权重存下来；不登录也能照常调参、计算与查看全部结果。").classes("muted")
+                ui.label("登录后可保存当前设置。").classes("muted")
                 ui.link("去登录 / 注册", "/login")
                 return
             name_input = ui.input("组合名称", value="我的组合").classes("w-64")
@@ -519,8 +514,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
 
             ui.button("保存", on_click=save)
             ui.label(
-                "保存权重、定投设置、再平衡规则与现金假设，**但不保存计算结果**——"
-                "结果随数据版本变化，存下来只会变成过期数字。"
+                "仅保存参数，重算时使用本地最新数据。"
             ).classes("muted")
 
     @ui.page("/lab")
@@ -528,7 +522,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
         ui.dark_mode().enable()
         _user_header()
         ui.label("自定义组合实验室").classes("text-2xl font-bold")
-        ui.label("拖动权重，然后点计算——所有数字与示例页面走完全相同的一套计算代码。").classes("muted")
+        ui.label("手动设置权重后点击计算。暂不支持自动优化。").classes("muted")
 
         con = repo.connect(_db_path(db_path), read_only=True)
         try:
@@ -542,7 +536,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
                 "symbol": str(record.symbol),
                 "name": str(getattr(record, "name", None) or record.symbol),
                 "asset_class": universe.asset_class_label(getattr(record, "asset_class", None)),
-                "index": str(getattr(record, "underlying_index", None) or ""),
+                "index": str(record.underlying_index) if pd.notna(getattr(record, "underlying_index", None)) else "",
                 "t_plus": getattr(record, "t_plus", None),
                 "cross": bool(getattr(record, "is_cross_border", False)),
             }
@@ -577,27 +571,28 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
             ui.label(
                 f"标的权重：{len(all_rows)} 项（{len(rows)} 只已采集 ETF + {len(synthetic_rows)} 项现金类）"
             ).classes("muted")
-            for row in all_rows:
-                with ui.row().classes("items-center w-full"):
-                    with ui.column().classes("w-64 gap-0"):
-                        ui.label(f"{row['symbol']}　{row['name']}")
-                        detail = row["asset_class"]
-                        if row["index"]:
-                            detail += f"｜跟踪 {row['index']}"
-                        if row["cross"]:
-                            detail += "｜跨境"
-                        if row["t_plus"] is not None:
-                            detail += f"｜T+{int(row['t_plus'])}"
-                        if row.get("note"):
-                            detail += f"｜{row['note']}"
-                        ui.label(detail).classes("muted text-xs")
-                    sliders[row["symbol"]] = ui.slider(min=0, max=100, step=5, value=0).classes("flex-grow")
-                    amounts[row["symbol"]] = ui.label("0%").classes("w-16 text-right")
-                    sliders[row["symbol"]].on_value_change(
-                        lambda event, s=row["symbol"]: amounts[s].set_text(f"{int(event.value)}%")
-                    )
+            with ui.element("div").classes("weight-grid"):
+                for row in all_rows:
+                    with ui.element("div").classes("weight-line"):
+                        with ui.column().classes("w-full gap-0"):
+                            ui.label(f"{row['symbol']}　{row['name']}")
+                            detail = row["asset_class"]
+                            if row["index"]:
+                                detail += f"｜跟踪 {row['index']}"
+                            if row["cross"]:
+                                detail += "｜跨境"
+                            if row["t_plus"] is not None:
+                                detail += f"｜T+{int(row['t_plus'])}"
+                            if row.get("note"):
+                                detail += f"｜{row['note']}"
+                            ui.label(detail).classes("muted text-xs")
+                        sliders[row["symbol"]] = ui.slider(min=0, max=100, step=5, value=0).classes("flex-grow")
+                        amounts[row["symbol"]] = ui.label("0%").classes("text-right")
+                        sliders[row["symbol"]].on_value_change(
+                            lambda event, s=row["symbol"]: amounts[s].set_text(f"{int(event.value)}%")
+                        )
             ui.label(
-                "权重自动归一化到 100%；5% 只是滑动步长，**不要求整数份额、也不限制标的个数**。"
+                "滑动步长为 5%，计算时按比例归一到 100%。"
             ).classes("muted")
 
         controls: dict[str, Any] = {}
@@ -646,8 +641,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
             controls["policy"].on_value_change(lambda _: _sync_policy())
             _sync_policy()
             ui.label(
-                "规则影响的是**权重漂移**：每天归位＝恒定权重；从不归位＝让赢家跑。"
-                "成本只在你再平衡时发生，所以「多久调一次」是一个真实的权衡。"
+                "交易成本仅在再平衡时计入。"
             ).classes("muted")
 
         with ui.card().classes("w-full"):
@@ -657,10 +651,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
                     "美元年化利率假设（0＝不生息）", value=0.0, min=0.0, max=0.10, step=0.005, format="%.3f"
                 )
             ui.label(
-                "人民币现金按国债曲线短端逐日计息（利率数据从 2015 年起，含现金会把样本推到那之后）；"
-                "美元现金 = 汇率变动 + 上面的利率假设。"
-                "**默认不生息**：美债利率历史只有近 4 年，套用当前利率会系统性高估 2012–2021 年，"
-                "因此这里默认不叠加，意味着它**低估**了持有美元的实际收益。"
+                "人民币现金按短期国债利率计息，样本从 2015 年起。美元现金计入汇率变动，默认利率为 0。"
             ).classes("muted")
 
         ui.button("计算", on_click=lambda: _run_lab(sliders, controls, param_inputs, db_path, output))
@@ -694,6 +685,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
         rebalance_payload = _collect_rebalance(controls)
         cash_payload = {"usd_annual_rate": float(controls["usd_rate"].value or 0.0), "cash_tenor": "CN1Y"}
         output.clear()
+        ui.run_javascript(f"getHtmlElement({output.id}).scrollIntoView({{block: 'start'}})")
         with output:
             spinner = ui.spinner(size="lg")
             try:
@@ -728,8 +720,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
         _user_header()
         ui.label("登录 / 注册").classes("text-2xl font-bold")
         ui.label(
-            "账号只用来保存你自己的组合。不登录也能使用全部分析功能，"
-            "匿名状态下不会往磁盘写任何一行。"
+            "账号仅用于保存组合设置。"
         ).classes("muted")
 
         username = ui.input("用户名").classes("w-64")
@@ -794,7 +785,7 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
         _user_header()
         user = _current_user()
         if not user:
-            ui.label("这个页面需要登录——它是**唯一**需要登录的地方。").classes("text-xl")
+            ui.label("请登录后查看已保存的组合。").classes("text-xl")
             ui.link("去登录", "/login")
             return
 
@@ -849,8 +840,10 @@ def run(host: str = "127.0.0.1", port: int = 8080, db_path: str | Path | None = 
     def concepts() -> None:
         ui.dark_mode().enable()
         ui.link("← 返回首页", "/")
-        ui.label("概念与陷阱").classes("text-2xl font-bold")
-        _concept_cards(list(teaching.CARDS))
+        ui.label("知识库").classes("text-2xl font-bold")
+        for key, card in teaching.CARDS.items():
+            with ui.expansion(card["title"]).classes("w-full"):
+                ui.html(theme.card_html(key)).classes("report-html")
 
     async def _warm_cache() -> None:
         """启动时后台预热示例组合的缓存。

@@ -1,15 +1,4 @@
-"""深色密集仪表盘的样式与展示基元。
-
-设计原则（对应产品定位）
-------------------------
-1. **默认视图零解释文字**：页面上只出现数字、表格、图；公式与「何时会骗人」
-   一律藏在 ``<details>`` 里，点击就地展开，不跳页。
-2. **密集**：12 栅格 + 指标键盘，信息密度优先于留白。
-3. **深色**：低亮度面板 + 高对比数字，长时间看不累。
-
-用 ``<details>/<summary>`` 而不是 JS 是有意的：静态站（路线 A）无需任何脚本即可交互，
-离线打开也照常工作。
-"""
+"""报告展示组件。图表与实算应用共享配色，说明按需展开。"""
 
 from __future__ import annotations
 
@@ -25,168 +14,14 @@ from etf_lab.content import teaching
 
 # 深色配色。低饱和背景 + 高对比文字，避免长时间阅读疲劳。
 PALETTE = {
-    "bg": "#0e1116",
-    "panel": "#151a22",
-    "panel_alt": "#1b2130",
-    "line": "#252c3a",
-    "fg": "#d8dee9",
-    "muted": "#8b95a7",
-    "accent": "#4da3ff",
-    "warn": "#ff7a59",
-    "ok": "#3ddc97",
-    "gold": "#e8c07d",
-    "purple": "#b98cff",
+    "bg": "#0b1019", "panel": "#131c29", "panel_alt": "#1d2b3d",
+    "line": "#263346", "fg": "#eaf1fa", "muted": "#9dadc3",
+    "accent": "#53debf", "warn": "#ff887e", "ok": "#76c9f3",
+    "gold": "#f2ba68", "purple": "#b79cff", "blue": "#80aaff",
 }
+SERIES_COLORS = [PALETTE[k] for k in ("accent", "blue", "gold", "purple", "warn")] + ["#56ccec"]
 
-SERIES_COLORS = [PALETTE["accent"], PALETTE["ok"], PALETTE["gold"], PALETTE["purple"], PALETTE["warn"], "#5ec8d8"]
-
-STYLE = """
-:root {
-  --bg:#0e1116; --panel:#151a22; --panel-alt:#1b2130; --line:#252c3a;
-  --fg:#d8dee9; --muted:#8b95a7; --accent:#4da3ff; --warn:#ff7a59; --ok:#3ddc97; --gold:#e8c07d;
-  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-}
-* { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--fg); line-height:1.55;
-  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; font-size:14px; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-code { font-family:var(--mono); background:var(--panel-alt); padding:1px 5px; border-radius:4px; font-size:12px; }
-
-.site-header { display:flex; align-items:center; justify-content:space-between;
-  padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--line);
-  position:sticky; top:0; z-index:20; }
-.brand { font-weight:700; color:var(--fg); letter-spacing:.3px; }
-.site-header nav a { margin-left:14px; color:var(--muted); font-size:13px; }
-.site-header nav a:hover { color:var(--accent); }
-
-main { max-width:1500px; margin:0 auto; padding:16px 18px 60px; }
-h1 { font-size:20px; margin:0 0 4px; }
-h2 { font-size:14px; margin:0; font-weight:600; color:var(--fg); }
-.sub { color:var(--muted); font-size:12px; }
-
-.titlebar { display:flex; flex-wrap:wrap; gap:10px; align-items:baseline; justify-content:space-between;
-  padding:12px 14px; background:var(--panel); border:1px solid var(--line); border-radius:8px; margin-bottom:12px; }
-.titlebar .q { color:var(--muted); font-size:13px; }
-
-.grid { display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:12px; }
-/*__SPAN_RULES__*/
-/* 窄屏一律单列：用 .grid > * 而不是逐个列出 span 类——
-   逐个列出时漏一个（本项目就漏了 span-5 / span-7），那一块在窄屏上就不会折叠。 */
-@media (max-width: 1000px) { .grid > * { grid-column: span 12; } }
-
-.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; min-width:0; }
-.panel > header { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:8px; }
-
-.section-nav { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
-.section-nav a { padding:6px 12px; border:1px solid var(--line); border-radius:6px; }
-.section-heading { font-size:18px; padding-top:16px; scroll-margin-top:90px; }
-.titlebar { scroll-margin-top:90px; }
-.overview-insights, .more-metrics { margin-top:12px; }
-.chart-status { padding:10px 12px; margin:12px 0; color:var(--gold); border:1px solid var(--line); border-radius:6px; }
-.chart-status[hidden] { display:none; }
-.chart-status button { margin-left:12px; padding:5px 10px; background:var(--panel-alt); color:var(--accent); border:1px solid var(--accent); border-radius:4px; cursor:pointer; }
-.chart-status button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-.more-metrics > summary { cursor:pointer; color:var(--accent); padding:8px 0; }
-.panel > div { overflow-x:auto; }
-.prose-cell { white-space:normal; text-align:left; min-width:220px; }
-a:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-@media (max-width:600px) {
-  .site-header { flex-wrap:wrap; gap:8px; }
-  .site-header nav { display:flex; flex-wrap:wrap; gap:12px; }
-  .site-header nav a { margin-left:0; }
-  main { padding:12px 10px 40px; }
-  .gear-custom { margin-left:0; }
-}
-/* 指标键盘：每格是可以点开的 <details>，展开后是公式与陷阱。
-   注意选择器写成 .tile .label 而不是 details.tile .label——
-   没有关联知识卡片的那几格是普通 <div>，早期版本用 details 前缀选择器导致
-   「偏度/超额峰度/样本交易日」三格的标签与数值变成行内元素、样式全丢。 */
-.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(146px,1fr)); gap:8px; }
-.tile { background:var(--panel-alt); border:1px solid var(--line); border-radius:7px; min-width:0; }
-.tile.static { padding:8px 10px; }
-details.tile > summary { list-style:none; cursor:pointer; padding:8px 10px; }
-details.tile > summary::-webkit-details-marker { display:none; }
-.tile .label { display:block; color:var(--muted); font-size:11.5px; }
-.tile .val { display:block; font-family:var(--mono); font-size:18px; font-weight:600; }
-details.tile[open] { border-color:var(--accent); }
-details.tile .body { padding:0 10px 10px; color:var(--muted); font-size:12px; border-top:1px dashed var(--line); }
-.hintmark { color:var(--accent); font-size:11px; }
-.val.warn-val { color:var(--warn); }
-
-/* 洞察条：数据触发时出现，点开才是知识 */
-.insights { display:grid; gap:8px; }
-details.insight { background:var(--panel-alt); border-left:3px solid var(--accent); border-radius:6px; }
-details.insight > summary { cursor:pointer; padding:8px 12px; font-size:13px; }
-details.insight.warn { border-left-color:var(--warn); }
-details.insight .body { padding:0 12px 10px; color:var(--muted); font-size:12.5px; }
-
-/* 解锁清单 */
-.unlocks { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px; }
-.unlock { background:var(--panel-alt); border:1px solid var(--line); border-radius:7px; padding:8px 10px; font-size:12.5px; }
-.unlock.on { border-color:var(--ok); }
-.unlock .t { font-weight:600; color:var(--fg); }
-.unlock .s { color:var(--muted); }
-.badge { display:inline-block; font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
-.badge.on { color:var(--ok); border-color:var(--ok); }
-.badge.pending { color:var(--gold); border-color:var(--gold); }
-
-/* 表格 */
-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px; }
-th, td { padding:5px 8px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
-th:first-child, td:first-child { text-align:left; font-family:inherit; }
-thead th { color:var(--muted); font-weight:500; font-size:11.5px; text-transform:uppercase; letter-spacing:.3px; }
-tbody tr:hover { background:var(--panel-alt); }
-td.warn, .warn-text { color:var(--warn); }
-td.ok { color:var(--ok); }
-
-/* 卡片（点开后展开的知识） */
-.card { background:var(--panel-alt); border:1px solid var(--line); border-radius:6px; padding:10px; margin-top:8px; }
-.card h3 { margin:0 0 6px; font-size:13px; }
-.card .formula { font-family:var(--mono); background:var(--bg); border:1px solid var(--line);
-  padding:5px 7px; border-radius:5px; font-size:12px; color:var(--gold); overflow-x:auto; }
-.card p { margin:6px 0 0; }
-.card .mislead { color:var(--warn); }
-.card .story { color:var(--gold); font-style:italic; margin:6px 0 0; }
-.card h3 .badge { margin-left:6px; font-weight:400; vertical-align:middle; }
-
-/* 情节复盘：每一段是一个可展开的"战役" */
-details.episode { background:var(--panel-alt); border-left:3px solid var(--gold); border-radius:6px; }
-details.episode > summary { cursor:pointer; padding:8px 12px; font-size:13px; }
-details.episode .body { padding:0 12px 10px; color:var(--muted); font-size:12.5px; }
-details.episode .hook { color:var(--fg); }
-details.episode .nums { display:flex; gap:14px; flex-wrap:wrap; margin:8px 0; }
-details.episode .nums span { font-family:var(--mono); }
-details.episode .nums b { font-weight:600; }
-
-ul.presets { list-style:none; padding:0; margin:0; display:grid; gap:8px; }
-ul.presets li { background:var(--panel-alt); border:1px solid var(--line); border-radius:7px; padding:10px 12px; display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
-ul.presets .metrics { font-family:var(--mono); color:var(--muted); font-size:12.5px; white-space:nowrap; }
-
-footer { border-top:1px solid var(--line); background:var(--panel); color:var(--muted);
-  padding:14px 18px; font-size:12px; }
-footer .disclaimer { max-width:1500px; margin:0 auto 4px; }
-footer .meta { max-width:1500px; margin:0 auto; }
-.note { color:var(--muted); font-size:12px; margin-top:8px; }
-
-/* 档位切换：纯 CSS（radio + 兄弟选择器），无 JS。
-   目的是"一进页面数据就摆在面前"，切组合不刷新、不跳页。 */
-.gear-input { position:absolute; opacity:0; pointer-events:none; }
-.gear-labels { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
-.gear-labels label { padding:5px 14px; border:1px solid var(--line); border-radius:14px;
-  cursor:pointer; color:var(--muted); font-size:13px; user-select:none; }
-.gear-labels label:hover { border-color:var(--accent); color:var(--fg); }
-.gear-custom { margin-left:auto; }
-.gear-custom summary { list-style:none; cursor:pointer; padding:5px 14px; border:1px dashed var(--line);
-  border-radius:14px; color:var(--muted); font-size:13px; }
-.gear-custom summary::-webkit-details-marker { display:none; }
-.gear-custom[open] summary { border-color:var(--accent); color:var(--accent); }
-.gear-pane { display:none; }
-"""
-
-# span 规则由代码生成 1..12，而不是手写。
-# 手写时漏掉一个值，那一块面板在 12 栅格里就只占 1 格、被挤成细条——
-# 本项目新增期权与蒙特卡洛面板时正是漏了 span-5 与 span-7，六块面板全部渲染异常。
+STYLE = files("etf_lab.reports").joinpath("assets/style.css").read_text(encoding="utf-8")
 _SPAN_RULES = "\n".join(f".span-{i} {{ grid-column: span {i}; }}" for i in range(1, 13))
 STYLE = STYLE.replace("/*__SPAN_RULES__*/", _SPAN_RULES)
 
@@ -230,13 +65,13 @@ def dark(fig: go.Figure, height: int | None = None) -> go.Figure:
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font={"color": PALETTE["fg"], "size": 12},
-        margin={"l": 54, "r": 20, "t": 40, "b": 34},
-        legend={"orientation": "h", "y": 1.08, "x": 0, "bgcolor": "rgba(0,0,0,0)"},
+        margin={"l": 36, "r": 16, "t": 48, "b": 30},
+        legend={"orientation": "h", "y": 1.02, "yanchor": "bottom", "x": 0, "bgcolor": "rgba(0,0,0,0)"},
         hoverlabel={"bgcolor": PALETTE["panel_alt"], "font": {"color": PALETTE["fg"]}},
         title={"font": {"size": 13, "color": PALETTE["muted"]}},
     )
-    fig.update_xaxes(gridcolor=PALETTE["line"], zerolinecolor=PALETTE["line"])
-    fig.update_yaxes(gridcolor=PALETTE["line"], zerolinecolor=PALETTE["line"])
+    fig.update_xaxes(automargin=True, tickfont={"color": PALETTE["muted"], "size": 11}, gridcolor=PALETTE["line"], zerolinecolor=PALETTE["line"])
+    fig.update_yaxes(automargin=True, tickfont={"color": PALETTE["muted"], "size": 11}, gridcolor=PALETTE["line"], zerolinecolor=PALETTE["line"])
     if height:
         fig.update_layout(height=height)
     return fig
@@ -253,17 +88,25 @@ def card_html(key: str) -> str:
     parts = [f'<h3>{esc(card["title"])}']
     scope = card.get("scope")
     if scope == "concept_only":
-        parts.append('<span class="badge pending">境外/银行间工具 · 不在你的可投范围</span>')
+        parts.append('<span class="badge pending">仅作概念介绍</span>')
     elif scope == "portfolio":
-        parts.append('<span class="badge on">本组合可用的场内工具</span>')
+        parts.append('<span class="badge on">场内工具</span>')
     parts.append("</h3>")
     body = "".join(parts)
     if card.get("story"):
-        body += f'<p class="story">{esc(card["story"])}</p>'
+        body += f'<p class="story">{esc(card["story"].replace("**", ""))}</p>'
     body += f'<div class="formula">{esc(card["formula"])}</div>'
-    body += f'<p><strong>说明什么：</strong>{esc(card["means"])}</p>'
-    body += f'<p class="mislead"><strong>什么时候会骗人：</strong>{esc(card["misleads"])}</p>'
+    body += f'<p><strong>含义</strong> {esc(card["means"].replace("**", ""))}</p>'
+    body += f'<p class="mislead"><strong>局限</strong> {esc(card["misleads"].replace("**", ""))}</p>'
     return f'<div class="card">{body}</div>'
+
+
+def icon(path: str) -> str:
+    return (
+        '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        f'<path d="{path}"/></svg>'
+    )
 
 
 def metric_tile(label: str, value: str, card: str | None = None, note: str | None = None, warn: bool = False) -> str:
@@ -272,9 +115,17 @@ def metric_tile(label: str, value: str, card: str | None = None, note: str | Non
     没有关联知识卡片时渲染成普通 ``<div class="tile static">``——
     结构与有卡片的一致，样式因此不会丢（本项目踩过这个坑）。
     """
-    mark = '<span class="hintmark"> ◂</span>' if card else ""
+    mark = '<span class="hintmark"> ?</span>' if card else ""
     value_class = "val warn-val" if warn else "val"
     head = f'<span class="label">{esc(label)}{mark}</span><span class="{value_class}">{esc(value)}</span>'
+    icons = {
+        "annualized_return": "M3 17l6-6 4 4 8-10m-7 0h7v7",
+        "volatility": "M2 12h5l3-9 4 18 3-9h5",
+        "sharpe": "M4 20v-5m7 5V9m7 11V4",
+        "max_drawdown": "M3 6l6 6 4-4 8 10m-7 0h7v-7",
+    }
+    if card in icons:
+        head += icon(icons[card])
     if not card:
         return f'<div class="tile static">{head}</div>'
     body = card_html(card)
@@ -321,6 +172,12 @@ def figure_div(fig: go.Figure, div_id: str, figs: dict[str, Any] | None = None) 
     """
     if figs is not None:
         # 走 plotly 自己的序列化，避免 numpy 标量混进 json.dumps
+        # 静态报告已有面板标题。空图保留缺数说明，避免绘制空坐标轴。
+        if not fig.data:
+            fig.update_layout(xaxis_visible=False, yaxis_visible=False, height=115)
+            fig.add_annotation(text=fig.layout.title.text or "样本不足", showarrow=False,
+                               x=0.5, y=0.5, xref="paper", yref="paper")
+        fig.update_layout(title_text=None, margin_t=12)
         figs[div_id] = json.loads(plotly_io.to_json(fig))
     return f'<div id="{div_id}" style="width:100%"></div>'
 

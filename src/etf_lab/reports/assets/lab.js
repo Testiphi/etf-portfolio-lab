@@ -56,10 +56,16 @@ async function labDraw(key) {
     return id.indexOf(key + '-') === 0;
   }).map(async function (id) {
     var el = document.getElementById(id);
-    if (!el || el.offsetParent === null || el.dataset.labDrawn === '1') return;
+    if (!el || el.offsetParent === null) return;
+    if (el.dataset.labDrawn === '1') {
+      if (window.Plotly.Plots) await window.Plotly.Plots.resize(el);
+      return;
+    }
     try {
       await window.Plotly.newPlot(el, window.__LAB_FIGS__[id].data,
-        window.__LAB_FIGS__[id].layout, {displaylogo: false, responsive: true});
+        window.__LAB_FIGS__[id].layout, {displaylogo: false, responsive: true,
+          staticPlot: id.endsWith('fig-exposure_heatmap') && window.matchMedia('(max-width: 760px)').matches,
+          displayModeBar: 'hover', modeBarButtonsToRemove: ['select2d', 'lasso2d']});
       el.dataset.labDrawn = '1';
     } catch (error) {
       delete el.dataset.labDrawn;
@@ -75,7 +81,7 @@ async function labDraw(key) {
 
 function labLoad(key, path) {
   if (labPending[key]) return labPending[key];
-  labStatus(key, '正在加载图表…');
+  if (!window.__LAB_LOADED__[key]) labStatus(key, '正在加载图表…');
   labPending[key] = (async function () {
     try {
       await labEnsurePlotly();
@@ -97,21 +103,67 @@ function labLoad(key, path) {
   return labPending[key];
 }
 
-function labInitTabs() {
-  var inputs = document.querySelectorAll('input[name="gear"]');
-  inputs.forEach(function (input) {
-    input.addEventListener('change', function () {
-      if (input.checked) labLoad(input.dataset.key, input.dataset.src);
+// 普通锚点在无脚本时仍可用。增强后仅挂载当前分区的图表。
+function labReport(single) {
+  const inputs = Array.from(document.querySelectorAll('input[name="gear"]'));
+  const panes = Array.from(document.querySelectorAll('.gear-pane'));
+  let section = 'overview';
+
+  function show(target) {
+    const pane = target.closest('.gear-pane');
+    const input = inputs[panes.indexOf(pane)];
+    if (input) input.checked = true;
+    section = target.dataset.section;
+    pane.querySelectorAll('.report-section').forEach(el => { el.hidden = el !== target; });
+    pane.querySelectorAll('.section-nav a').forEach(link => {
+      if (link.hash === '#' + target.id) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    const {key, src} = single || input.dataset;
+    // 切换时上一批图可能仍在绘制。完成后补绘新可见的图，不重复请求。
+    const draw = () => {
+      if (!target.hidden && pane.offsetParent !== null) labLoad(key, src);
+    };
+    if (labPending[key]) labPending[key].then(draw);
+    else draw();
+  }
+
+  function route() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (target && target.matches('.report-section')) show(target);
+    else show(panes[0].querySelector('.report-section'));
+  }
+
+  function select(target) {
+    if (location.hash !== '#' + target.id) history.pushState(null, '', '#' + target.id);
+    show(target);
+  }
+
+  inputs.forEach((input, index) => input.addEventListener('change', () => {
+    if (input.checked) select(panes[index].querySelector('[data-section="' + section + '"]'));
+  }));
+  document.querySelectorAll('.section-nav a').forEach(link => {
+    link.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      select(document.getElementById(link.hash.slice(1)));
     });
   });
-  var checked = document.querySelector('input[name="gear"]:checked') || inputs[0];
-  if (checked) labLoad(checked.dataset.key, checked.dataset.src);
+  window.addEventListener('popstate', route);
+  const custom = document.querySelector('.gear-custom');
+  if (custom) {
+    document.addEventListener('click', event => {
+      if (!custom.contains(event.target)) custom.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && custom.open) {
+        custom.open = false;
+        custom.querySelector('summary').focus();
+      }
+    });
+  }
+  route();
 }
 
-function labInitSingle(key, path) {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { labLoad(key, path); });
-  } else {
-    labLoad(key, path);
-  }
-}
+function labInitTabs() { labReport(null); }
+function labInitSingle(key, path) { labReport({key, src: path}); }

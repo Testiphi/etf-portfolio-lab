@@ -23,24 +23,29 @@ def fig_nav(result: dict) -> go.Figure:
     dates, values = _xy(result["nav"])
     dd_dates, dd_values = _xy(result["drawdown"])
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=dates, y=values, name="组合净值", line={"color": P["accent"], "width": 2}))
-    fig.add_trace(
-        go.Scatter(
-            x=dd_dates,
-            y=dd_values,
-            name="回撤",
-            yaxis="y2",
-            fill="tozeroy",
-            line={"color": P["warn"], "width": 1},
-            opacity=0.35,
-        )
-    )
+    fig.add_trace(go.Scatter(
+        x=dates, y=values, name="组合净值", mode="lines",
+        line={"color": P["accent"], "width": 2},
+        fill="tozeroy", fillcolor="rgba(83,222,191,.12)",
+        hovertemplate="%{y:.3f}<extra>组合净值</extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=dd_dates, y=dd_values, name="回撤", mode="lines", yaxis="y2",
+        fill="tozeroy", fillcolor="rgba(255,136,126,.23)",
+        line={"color": P["warn"], "width": 1.2},
+        hovertemplate="%{y:.2%}<extra>回撤</extra>",
+    ))
+    theme.dark(fig, height=312)
     fig.update_layout(
-        title="净值与水下曲线",
-        yaxis={"title": "净值（起点 1.0）"},
-        yaxis2={"title": "回撤", "overlaying": "y", "side": "right", "tickformat": ".0%", "gridcolor": "rgba(0,0,0,0)"},
+        hovermode="x unified",
+        xaxis={"anchor": "y2", "nticks": 6, "showgrid": False, "hoverformat": "%Y-%m-%d"},
+        yaxis={"domain": [0.34, 1], "nticks": 5, "tickformat": ".1f"},
+        yaxis2={"domain": [0, 0.25], "nticks": 3, "tickformat": ".0%",
+                "gridcolor": P["line"], "tickfont": {"color": P["muted"], "size": 11},
+                "zerolinecolor": P["line"], "automargin": True},
+        legend={"font": {"size": 12}},
     )
-    return theme.dark(fig, height=300)
+    return fig
 
 
 def _chart_labels(result: dict) -> dict:
@@ -172,7 +177,7 @@ def fig_episodes(result: dict) -> go.Figure:
     portfolio = [float(e["portfolio"]["total_return"]) if e.get("portfolio") else None for e in items]
     market = [float(e["market"]["total_return"]) if e.get("market") else None for e in items]
     fig = go.Figure()
-    fig.add_trace(go.Bar(x=titles, y=portfolio, name="你的组合", marker_color=P["accent"]))
+    fig.add_trace(go.Bar(x=titles, y=portfolio, name="组合", marker_color=P["accent"]))
     fig.add_trace(go.Bar(x=titles, y=market, name="沪深300", marker_color=P["muted"]))
     fig.update_layout(title="历史情节重放：组合 vs 市场", barmode="group", yaxis={"tickformat": ".0%"})
     return theme.dark(fig, height=300)

@@ -13,9 +13,9 @@ from urllib.parse import unquote, urlsplit
 
 import pandas as pd
 
-from etf_lab.data import repo
+from etf_lab.data import repo, trendradar
 from etf_lab.presets import PRESETS
-from etf_lab.reports import manifest, static_site as site, theme
+from etf_lab.reports import manifest, news, static_site as site, theme
 
 def _copy_plotly_js(out_dir: Path) -> Path:
     """把 plotly.min.js 复制一份到 assets/，各页面共享（每页内联会让站点膨胀到几十 MB）。"""
@@ -53,11 +53,12 @@ def export_preset_prices(con, out_dir: Path) -> Path | None:
     return target
 
 
-def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: float | None) -> Path:
+def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: float | None, news_db: Path | None = None) -> Path:
     """生成整站，返回输出目录。"""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
+    snapshot = trendradar.read_snapshot(news_db) if news_db else news.SAMPLE
     with closing(repo.connect(db_path, read_only=True)) as con:
         counts = repo.table_counts(con)
         data_quality = repo.data_quality_summary(con)
@@ -77,7 +78,7 @@ def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: floa
                 result = site.compute_preset(con, spec, rf_annual=rf_annual)
                 figs: dict[str, Any] = {}
                 # 仪表盘只渲染一次，首屏与独立页共用；图表数据同时被收集起来写文件
-                dashboards[spec.key] = site.render_dashboard(result, prefix=f"{spec.key}-", figs=figs)
+                dashboards[spec.key] = site.render_dashboard(result, prefix=f"{spec.key}-", figs=figs, snapshot=snapshot)
                 figs_by_key[spec.key] = figs
                 results.append(result)
             except Exception as exc:  # noqa: BLE001 - 收集失败后统一终止发布
@@ -111,6 +112,9 @@ def _build_into(out_dir: str | Path, db_path: str | Path | None, rf_annual: floa
         manifest.write_manifest(
             out, db_path=Path(db_path) if db_path is not None else repo.DEFAULT_DB_PATH,
             data_version=data_version, specs=PRESETS, results=results, failures=failures,
+            news_info={"date": snapshot.date, "items": len(snapshot.items),
+                       "source": "TrendRadar" if news_db else news.ARCHIVE,
+                       "sha256": manifest.file_digest(news_db) if news_db else None},
         )
 
         return out
@@ -207,7 +211,7 @@ def _publish(staged: Path, out: Path, backup: Path) -> None:
         raise
 
 
-def build(out_dir: str | Path = "docs", db_path: str | Path | None = None, rf_annual: float | None = None) -> Path:
+def build(out_dir: str | Path = "docs", db_path: str | Path | None = None, rf_annual: float | None = None, *, news_db: Path | None = None) -> Path:
     out = Path(out_dir).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".etf-build-", dir=out.parent)).resolve()
@@ -217,7 +221,7 @@ def build(out_dir: str | Path = "docs", db_path: str | Path | None = None, rf_an
     keep_backup = False
     try:
         staged = work / "site"
-        _build_into(staged, db_path, rf_annual)
+        _build_into(staged, db_path, rf_annual, news_db)
         validate_bundle(staged)
         _publish(staged, out, work / "backup")
     except PublicationRecoveryError:

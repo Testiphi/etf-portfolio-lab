@@ -93,7 +93,7 @@ def rule_risk_contribution_gap(result: Mapping[str, Any]) -> Insight | None:
     return Insight(
         key="risk_contribution_gap",
         level="warn",
-        title=f"{_label(result, symbol)} 占 {weights.get(symbol, 0):.0%} 权重，却贡献 {share:.0%} 风险（{direction}权重 {abs(gap):.0%}）",
+        title=f"{_label(result, symbol)} 权重 {weights.get(symbol, 0):.0%}，风险贡献 {share:.0%}（{direction}权重 {abs(gap)*100:.0f} 个百分点）",
         card="risk_contribution",
         evidence={"symbol": symbol, "weight": weights.get(symbol), "risk_share": share, "gap": gap},
     )
@@ -237,7 +237,7 @@ def rule_adjustment_events(result: Mapping[str, Any]) -> Insight | None:
     return Insight(
         key="adjustment_events",
         level="info",
-        title=f"样本区间内有 {int(events)} 天发生分红/份额折算（涉及 {len(symbols)} 只标的）——已用前复权价计收益",
+        title=f"{len(symbols)} 只标的在 {int(events)} 天内有分红或份额折算，收益已按前复权计算",
         card="adjustment",
         evidence={"days": events, "symbols": list(symbols)},
     )
@@ -301,7 +301,7 @@ UNLOCK_CATALOG: tuple[dict[str, Any], ...] = (
         "trigger": "组合含跨境 ETF",
         "requirement": "cross_border",
         "implemented": False,
-        "pending": "需要汇率数据（USDCNH/HKDCNY）",
+        "pending": "已有汇率序列，尚未拆分跨境收益。",
     },
     {
         "key": "duration",

@@ -380,6 +380,7 @@ def test_shared_html_blocks_cover_all_analyses(tmp_path: Path) -> None:
         "rates",
         "duration",
         "derivatives",
+        "episodes",
         "hedge",
         "monte_carlo",
     }
@@ -514,6 +515,13 @@ def test_standalone_page_ids_are_unique(tmp_path: Path) -> None:
     ids = re.findall(r'id="([^"]+)"', html)
     assert len(ids) == len(set(ids))
     assert 'id="solo-fig-nav"' in html
+    assert re.findall(r'data-section="([^"]+)"', html) == [
+        "overview", "risk", "dca", "exposure", "market", "simulation", "coverage"
+    ]
+    assert "首次抓取时间" in html and "真实期权链" in html
+    assert "历史回测" in html and "美股因子覆盖有限" in html
+    assert 'class="allocation"' in html and 'class="more-metrics"' in html
+    assert figs["solo-fig-nav"]["layout"]["yaxis2"]["domain"][1] < figs["solo-fig-nav"]["layout"]["yaxis"]["domain"][0]
     # 独立页要自己装载数据文件
     assert 'data/solo.figs.js' in html
     assert 'assets/lab.js' in html

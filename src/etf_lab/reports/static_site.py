@@ -1,10 +1,10 @@
-"""路线 A：把计算结果渲染成**纯静态、可离线打开**的深色密集仪表盘。
+"""路线 A：把计算结果渲染成**纯静态、可离线打开**的分区报告。
 
 三条设计纪律（对应产品定位）
 ----------------------------
 1. **计算与渲染分离**：:func:`compute_preset` 只返回可 JSON 序列化的字典
    （因此可缓存、可被路线 C 复用、也能直接喂给路线 B 的 Pyodide）；
-2. **默认视图零解释文字**：页面上只有数字、表格、图。公式与「何时会骗人」放在
+2. **说明按需展开**：首屏保留核心指标与图表。公式与局限放在
    ``<details>`` 里，点开才出现——由 :mod:`etf_lab.reports.theme` 统一提供；
 3. **知识由数据触发**：:mod:`etf_lab.reports.insights` 的规则引擎读结果字典，
    数据满足条件时才浮现洞察条；组合结构满足时才解锁对应模块。
@@ -30,7 +30,7 @@ from etf_lab.core import correlation, dca, derivatives as derivatives_mod, episo
 from etf_lab.data import repo
 from etf_lab.etl import fund_nav
 from etf_lab.presets import PRESETS, PortfolioSpec
-from etf_lab.reports import quality
+from etf_lab.reports import news, quality
 from etf_lab.reports import figures, insights as insights_mod, theme
 
 RF_ANNUAL_DEFAULT = 0.02
@@ -234,7 +234,6 @@ def _rebalance_table(result: Mapping[str, Any]) -> str:
         "★ = 当前选择，绿色 = 本区间年化最高。</p>"
         "<table><thead><tr><th>再平衡规则</th><th>年化</th><th>波动</th><th>最大回撤</th><th>累计</th></tr></thead>"
         f"<tbody>{body}</tbody></table>"
-        f'<p class="note">{theme.esc(block.get("note", ""))}</p>'
     )
 
 
@@ -259,13 +258,17 @@ def _episodes_block(result: Mapping[str, Any]) -> str:
             chips.append('<b class="warn">组合未覆盖</b>')
         if market:
             chips.append(f'沪深300 <b>{theme.pct(market["total_return"])}</b>')
-        summary = theme.esc(episode["title"]) + "　" + "　".join(chips)
+        summary = (
+            f'<b>{theme.esc(episode["title"])}</b>'
+            f'<span>{theme.esc(episode["start"])} — {theme.esc(episode["end"])}</span>'
+            f'<span>{chips[0]}</span>'
+        )
 
         coverage = episodes_mod.COVERAGE_LABELS.get(str(episode.get("coverage")), "")
-        body = f'<p class="hook">{theme.esc(episode["hook"])}</p>'
+        body = '<p>' + " · ".join(chips[1:]) + '</p>'
         if coverage:
             body += f'<p class="note">{theme.esc(coverage)}</p>'
-        body += f"<p>{theme.esc(episode['what_happened'])}</p>"
+        body += f"<p>{theme.esc(episode['what_happened'].replace('**', ''))}</p>"
         cards = "".join(theme.card_html(t) for t in episode.get("terms", []) if t in teaching.CARDS)
         if cards:
             body += f'<div style="display:grid;gap:8px;margin-top:8px">{cards}</div>'
@@ -310,12 +313,7 @@ def _exposure_table(result: Mapping[str, Any]) -> str:
         f"{head}<th>R²</th><th>Alpha<br>(年化)</th><th>跟踪误差</th><th>样本</th>"
         "</tr></thead>"
         f"<tbody>{body}</tbody></table>"
-        "<p class='note'><b>怎么读这张表</b>：beta 是<b>归一化到和为 1 的相对权重</b>"
-        "（约束回归 Σβ=1），**不是风险倍数**。所以持有现金不会让 beta 变小——"
-        "现金的效果体现在波动率与最大回撤上，不在 beta 里。"
-        "这也意味着约束回归<b>无法表达组合的波动尺度</b>：把仓位整体减半，beta 几乎不变，"
-        "变的是 R² 与跟踪误差。判断「风险有多大」要看上面的波动与回撤，不要看 beta。</p>"
-        f"<p class='note'>{theme.esc(block.get('note', ''))}</p>"
+        "<p class='note'>β 为相对权重，合计为 1。现金影响和风险大小请看波动率与回撤。</p>"
         f"{warn_html}"
     )
 
@@ -376,9 +374,8 @@ def _monte_carlo_tables(result: Mapping[str, Any]) -> str:
     params = block.get("params") or {}
     body = ""
     goal_probs = [float(row["prob_goal"]) for row in rows]
-    spread = (max(goal_probs) - min(goal_probs)) / max(min(goal_probs), 1e-9) if goal_probs else 0.0
+    spread = max(goal_probs) - min(goal_probs)
     for row in rows:
-        warn = " warn-text" if row.get("warning") else ""
         body += (
             f'<tr><td>{theme.esc(row["label"])}</td>'
             f'<td>{theme.pct(row["prob_goal"])}</td>'
@@ -390,23 +387,7 @@ def _monte_carlo_tables(result: Mapping[str, Any]) -> str:
         )
     warning = block.get("warning")
     warn_html = f'<p class="note warn-text">⚠ {theme.esc(warning)}</p>' if warning else ""
-    # 措辞要随事实变化：模型结论接近时说"不敏感"，差距大时说"敏感"。
-    # 一句写死的"模型差异很大"在四个模型意见一致时就是误导。
-    if spread < 0.05:
-        spread_text = (
-            f'四个模型的达标概率相对差距只有 <b>{spread:.0%}</b>——这次结论对模型选择<b>不敏感</b>，'
-            "可以当作相对稳健的结果。"
-        )
-    elif spread < 0.20:
-        spread_text = (
-            f'四个模型的达标概率相对差距约 <b>{spread:.0%}</b>——属于中等敏感：'
-            "结论方向一致，但具体数字不要当成精确值。"
-        )
-    else:
-        spread_text = (
-            f'四个模型的达标概率相对差距达 <b>{spread:.0%}</b>——结论对模型选择<b>高度敏感</b>，'
-            "此时任何单一模型的数字都不能单独看。"
-        )
+    spread_text = f"各模型达标概率相差 {spread * 100:.1f} 个百分点。模拟基于历史样本，概率随假设变化。"
     return (
         f'<p class="note">路径数 {params.get("n_paths")}，期限 {params.get("horizon_days")} 个交易日'
         f'（约 {params.get("horizon_years")} 年），目标年化 {theme.pct(params.get("goal_annual"))}，'
@@ -415,10 +396,7 @@ def _monte_carlo_tables(result: Mapping[str, Any]) -> str:
         "<th>深度回撤概率</th><th>中位终值</th><th>下5%终值</th><th>下5%回撤</th></tr></thead>"
         f"<tbody>{body}</tbody></table>"
         f'<p class="note">{spread_text}</p>'
-        "<p class='note'>注意「下 5% 终值」在长期限下也与正态接近——日频厚尾在几百天求和后会被平均掉。"
-        "厚尾真正影响的是**路径回撤**与短期限风险，这一点在 GARCH 与 Student-t 的深度回撤概率上看得出来。</p>"
         f"{warn_html}"
-        f"<p class='note'>{theme.esc(block.get('note', ''))}</p>"
     )
 
 
@@ -501,36 +479,20 @@ def _hedge_tables(result: Mapping[str, Any]) -> str:
         )
 
     return (
-        "<p class='note'>这是<b>复制实验</b>：目标是复现「持仓 + 认沽」的到期收益，"
-        "做法是不买期权、只调整仓位。"
-        f"标的一年波动率 {theme.pct(plan.get('sigma'))}，认沽行权价为期初的 {plan.get('strike_ratio'):.0%}，"
-        f"目标把下跌参与降到 {plan.get('target_ratio'):.0%}。<br>"
-        "因为 95% 行权价的认沽 delta 只有约 −0.29，要把下行参与压到 50% 需要 "
-        f"<b>{plan.get('notional_units'):.3f} 倍</b>持仓的认沽名义量——"
-        "这就是「delta 不等于名义量」的直接体现。</p>"
+        f"<p class='note'>波动率 {theme.pct(plan.get('sigma'))} · 行权价为期初的 {plan.get('strike_ratio'):.0%} · "
+        f"目标下行参与率 {plan.get('target_ratio'):.0%} · 认沽名义量 {plan.get('notional_units'):.3f} 倍</p>"
         "<table><thead><tr><th>再平衡间隔</th><th>毛误差均值</th><th>复制误差标准差</th>"
         "<th>解析预期</th><th>模拟/解析</th><th>累计交易成本</th><th>交易次数</th><th>总负担</th></tr></thead>"
         f"<tbody>{rows}</tbody></table>"
-        "<p class='note'>「毛误差」已把交易成本加回去，是纯粹的复制偏差；"
-        f"「解析预期」是 Boyle–Emanuel 的 √(Σ½Γ²σ⁴S⁴Δt²)，模拟/解析比值 {theme.num(best.get('scale_ratio'), 2)} "
-        "说明闭式公式与模拟吻合。<br>"
-        "「总负担」= 误差标准差 + 累计成本，<b>这个 1:1 权重是人为选择，不是定理</b>："
-        "换个风险厌恶系数，最优频率就会移动。</p>"
-        "<p class='note'>★ = 本设定下的最优频率。注意它<b>随成本水平移动</b>：</p>"
+        "<p class='note'>★ 为模拟中总负担最低的间隔。总负担按误差标准差与成本等权相加。</p>"
+        "<details class='more'><summary>成本敏感性与近似误差</summary>"
         "<table><thead><tr><th>单边成本</th><th>最优间隔</th><th>该点误差标准差</th><th>该点成本</th><th>总负担</th></tr></thead>"
         f"<tbody>{sensitivity_rows}</tbody></table>"
-        "<p class='note'>与直接买认沽相比：权利金相当于组合的 "
-        f"<b>{theme.pct(premium.get('premium_pct_of_portfolio'))}</b>"
-        "（一次性、确定付出，换来精确的 payoff）；"
-        "动态复制不需要期权市场，但要准备等额的复制资金，代价是持续交易成本与复制误差。<br>"
-        "本项目的认沽价格是 <b>Black-Scholes 理论值</b>——没有期权行情，"
-        "真实隐含波动率远高于历史波动率（恐慌时尤其），实际成本只会更高。</p>"
-        "<p class='note'>Delta-Gamma-Theta 二阶近似的适用边界（残差占期权价格比例）：</p>"
+        f"<p class='note'>Black-Scholes 理论权利金占组合 {theme.pct(premium.get('premium_pct_of_portfolio'))}。"
+        "下表列出二阶近似残差占期权价格的比例。</p>"
         "<table><thead><tr><th>步长</th><th>冲击幅度</th><th>平均价格变动</th><th>平均残差</th><th>最大残差</th></tr></thead>"
         f"<tbody>{taylor_rows}</tbody></table>"
-        "<p class='note'>小步长小冲击下近似几乎精确；但冲击一大，二阶多项式会给出"
-        "<b>超过期权本身价格</b>的变动——期权价格有下界 0 而上界为行权价，多项式没有。"
-        "所以「用 Greeks 估算极端行情损失」在大幅冲击下是危险的。</p>"
+        "<p class='note'>极端波动下，二阶近似误差可能超过期权价格。</p></details>"
     )
 
 
@@ -609,7 +571,7 @@ def _rates_tables(result: Mapping[str, Any]) -> str:
     environment_html = (
         f'<p class="note">数据截止 {theme.esc(env.get("as_of"))}，无风险利率取 '
         f'<b>{theme.esc(env.get("tenor_used"))} = {theme.pct(env.get("risk_free"))}</b>（来源：{source_label}）。'
-        "它直接影响夏普、索提诺与卡玛——此前页面写死 2%，那是把假设当成了事实。</p>"
+        "</p>"
         "<table><thead><tr><th>期限</th><th>当前</th><th>较一年前</th></tr></thead>"
         f"<tbody>{curve_rows}</tbody></table>"
     )
@@ -643,7 +605,7 @@ def _duration_tables(result: Mapping[str, Any]) -> str:
     )
 
     if not scenarios:
-        return estimate_html + "<p class='note'>没有 R² 达标的标的，因此不给利率冲击情景——把噪声当结论比不给数字更糟。</p>"
+        return estimate_html + "<p class='note'>拟合优度不足，暂不展示利率冲击。</p>"
 
     scenario_rows = ""
     for row in scenarios:
@@ -654,13 +616,11 @@ def _duration_tables(result: Mapping[str, Any]) -> str:
             f'<td>{sleeve}</td></tr>'
         )
     scenario_html = (
-        f'<p class="note">债券腿权重合计 {theme.pct(block.get("bond_weight"))}；'
-        "组合影响 = Σ（权重 × 久期 × 冲击）。「债券腿自身」= 组合影响 ÷ 债券权重，"
-        "即那条腿单独会跌多少。</p>"
-        "<table><thead><tr><th>收益率平行移动</th><th>组合影响</th><th>债券腿自身</th></tr></thead>"
+        f'<p class="note">债券权重 {theme.pct(block.get("bond_weight"))}。估计仅反映利率平行移动的影响。</p>'
+        "<table><thead><tr><th>收益率平行移动</th><th>组合影响</th><th>债券部分</th></tr></thead>"
         f"<tbody>{scenario_rows}</tbody></table>"
     )
-    return estimate_html + scenario_html + f'<p class="note">{theme.esc(block.get("note", ""))}</p>'
+    return estimate_html + scenario_html
 
 
 def _derivatives_block(nav: pd.Series, aligned: pd.DataFrame, rf_annual: float) -> dict[str, Any]:
@@ -726,9 +686,7 @@ def _derivatives_table(result: Mapping[str, Any]) -> str:
         "<th>成本</th><th>年化成本</th><th>Delta</th><th>Gamma</th><th>Vega</th><th>Theta</th>"
         "</tr></thead>"
         f"<tbody>{body}</tbody></table>"
-        "<p class='note'>「成本」是买入认沽期权的权利金占标的价值的比例；"
-        "「年化成本」= 成本 ÷ 期限，用来回答「给持仓买一年保险，每年要付出本金的百分之几」。</p>"
-        f"<p class='note'>{theme.esc(block.get('note', ''))}</p>"
+        "<p class='note'>成本为理论权利金占标的价值的比例。年化成本按期限折算，模型采用历史波动率。</p>"
     )
 
 
@@ -1188,21 +1146,25 @@ PAGE = Template(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>$title</title>
 <link rel="stylesheet" href="$rootassets/style.css">
-<script data-plotly src="$rootassets/plotly.min.js"></script>
+$plotly
 </head>
 <body>
-<header class="site-header">
-  <a class="brand" href="$rootindex">ETF 组合数值实验室</a>
-  <nav>
-    <a href="$rootindex">组合工作台</a>
-    <a href="$rootconcepts">知识附录</a>
-    <a href="$rootabout">口径</a>
+<header class="site-header"><div class="container">
+  <a class="brand" href="$rootindex">
+    <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#53debf"/>
+      <path d="M8 25V17l5-3v11m3 0V11l5-3v17m3 0V15l5-3v13" fill="#0b1820"/></svg>
+    ETF Portfolio Lab</a>
+  <nav aria-label="网站导航">
+    <a href="$rootindex"$home>组合分析</a>
+    <a href="$rootconcepts"$concepts>知识库</a>
+    <a href="$rootabout"$about>数据与口径</a>
+    <a class="repo" href="https://github.com/Testiphi/etf-portfolio-lab">GitHub ↗</a>
   </nav>
-</header>
-<main>
+</div></header>
+<main class="container">
 $body
 </main>
-<footer>
+<footer class="container">
   <p class="disclaimer">$disclaimer</p>
   <p class="meta">版本 $version · 数据版本 $data_version · 生成于 $generated</p>
 </footer>
@@ -1212,15 +1174,17 @@ $body
 )
 
 
-def _page(title: str, body: str, *, root: str = "", data_version: str = "—") -> str:
+def _page(title: str, body: str, *, root: str = "", data_version: str = "—", active: str = "home") -> str:
     return PAGE.substitute(
-        title=title,
+        plotly=f'<script data-plotly src="{root}assets/plotly.min.js"></script>' if active == "home" else "",
+        **{k: ' aria-current="page"' if k == active else "" for k in ("home", "concepts", "about")},
+        title=theme.esc(title),
         rootassets=f"{root}assets",
         rootindex=f"{root}index.html",
         rootconcepts=f"{root}concepts.html",
         rootabout=f"{root}about.html",
         body=body,
-        disclaimer=theme.esc(teaching.DISCLAIMER),
+        disclaimer="仅供研究与教学。历史表现不代表未来收益，不构成投资建议。",
         version=__version__,
         data_version=theme.esc(data_version),
         generated=dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -1231,11 +1195,11 @@ def _metrics_keyboard(result: Mapping[str, Any]) -> str:
     """指标键盘：每格默认只有标签+数值，点开才出现公式与陷阱。"""
     m = result["metrics"]
     tiles: list[tuple[str, str, str | None, bool]] = [
-        ("年化收益（复合）", theme.pct(m.get("annualized_return")), "annualized_return", False),
+        ("年化收益", theme.pct(m.get("annualized_return")), "annualized_return", False),
         ("算术平均年化", theme.pct(m.get("arithmetic_annualized_return")), "arithmetic_vs_geometric", False),
         ("波动拖累", theme.pct(m.get("volatility_drag")), "arithmetic_vs_geometric", True),
         ("年化波动", theme.pct(m.get("annualized_volatility")), "volatility", False),
-        ("夏普", theme.num(m.get("sharpe")), "sharpe", False),
+        ("夏普比率", theme.num(m.get("sharpe")), "sharpe", False),
         ("索提诺", theme.num(m.get("sortino")), "sortino", False),
         ("卡玛", theme.num(m.get("calmar")), "calmar", False),
         ("最大回撤", theme.pct(m.get("max_drawdown")), "max_drawdown", True),
@@ -1249,13 +1213,13 @@ def _metrics_keyboard(result: Mapping[str, Any]) -> str:
         ("组合折溢价", theme.pct((result.get("premium_discount") or {}).get("weighted_latest")), "premium_discount", False),
         ("时间加权年化", theme.pct(result.get("time_weighted_annualized")), "xirr", False),
     ]
-    primary = {"年化收益（复合）", "年化波动", "夏普", "最大回撤"}
+    primary = {"年化收益", "年化波动", "夏普比率", "最大回撤"}
     def render(items: Sequence[tuple[str, str, str | None, bool]]) -> str:
         return '<div class="tiles">' + "".join(
             theme.metric_tile(label, value, card, warn=warn) for label, value, card, warn in items
         ) + "</div>"
     return render([t for t in tiles if t[0] in primary]) + (
-        '<details class="more-metrics"><summary>更多指标与计算口径</summary>'
+        '<details class="more-metrics"><summary>更多指标</summary>'
         + render([t for t in tiles if t[0] not in primary]) + '</details>'
     )
 
@@ -1274,36 +1238,40 @@ def _drawdown_table(result: Mapping[str, Any]) -> str:
     return (
         "<table><thead><tr><th>区间</th><th>深度</th><th>下跌</th><th>修复</th></tr></thead>"
         f"<tbody>{rows}</tbody></table>"
-        "<p class='note'>只报一个最大回撤会掩盖路径差异：跌得快恢复快与阴跌两年是完全不同的体验。</p>"
     )
 
 
 def _dca_table(result: Mapping[str, Any]) -> str:
-    rows = ""
+    columns, errors = [], []
     for mode, payload in result["dca"].items():
-        label = dca.MODE_LABELS.get(str(mode), str(mode))
+        label = theme.esc(dca.MODE_LABELS.get(str(mode), str(mode)))
         if "error" in payload:
-            rows += f"<tr><td>{theme.esc(label)}</td><td colspan='6' class='warn'>{theme.esc(payload['error'])}</td></tr>"
+            errors.append(f'<p class="warn-text">{label} · {theme.esc(payload["error"])}</p>')
             continue
-        rows += (
-            f"<tr><td>{label}</td><td>{payload['n_contributions']}</td>"
-            f"<td>{payload['invested_total']:,.0f}</td><td>{payload['final_value']:,.0f}</td>"
-            f"<td>{theme.pct(payload['cumulative_return_on_invested'])}</td>"
-            f"<td class='warn'>{theme.pct(payload['naive_annualized_return'])}</td>"
-            f"<td class='ok'><strong>{theme.pct(payload['xirr'])}</strong></td></tr>"
-        )
+        columns.append((
+            label, str(payload["n_contributions"]), f'{payload["invested_total"]:,.0f}',
+            f'{payload["final_value"]:,.0f}', theme.pct(payload["cumulative_return_on_invested"]),
+            f'<strong class="ok">{theme.pct(payload["xirr"])}</strong>',
+            f'<span class="warn-text">{theme.pct(payload["naive_annualized_return"])}</span>',
+        ))
+    if not columns:
+        return "".join(errors) or '<p class="note">暂无定投数据。</p>'
+    labels = ("定投方式", "投入期数", "累计投入（元）", "期末市值（元）", "累计收益", "资金加权年化 XIRR", "误算示例")
+    rows = []
+    for index, label in enumerate(labels):
+        tag = "td" if index else "th"
+        cells = "".join(f"<{tag}>{col[index]}</{tag}>" for col in columns)
+        rows.append(f"<tr><{tag}>{label}</{tag}>{cells}</tr>")
     return (
-        "<table><thead><tr><th>方式</th><th>期数</th><th>累计投入</th><th>期末市值</th>"
-        "<th>累计收益</th><th>错误年化</th><th>XIRR</th></tr></thead>"
-        f"<tbody>{rows}</tbody></table>"
-        f"<p class='note'>「累计收益」是全过程总涨幅；「错误年化」= 把它按年数折年化"
-        f"（隐含假设所有钱期初就投入，定投里不成立）；只有 XIRR 按每笔钱的实际在场时间折算。"
-        f"组合本身的时间加权年化为 {theme.pct(result.get('time_weighted_annualized'))}。</p>"
+        f'<table><thead>{rows[0]}</thead><tbody>{"".join(rows[1:])}</tbody></table>'
+        + "".join(errors)
+        + f'<p class="note">XIRR 按每笔投入时间折算。误算示例假定全部资金在期初投入。'
+          f'组合时间加权年化为 {theme.pct(result.get("time_weighted_annualized"))}。</p>'
     )
 
 
 def _per_asset_table(result: Mapping[str, Any]) -> str:
-    labels = result.get("labels") or {}
+    labels = result.get("names") or result.get("labels") or {}
     rows = "".join(
         f"<tr><td>{theme.esc(labels.get(s, s))}</td><td>{theme.pct(v['annualized_return'])}</td>"
         f"<td>{theme.pct(v['annualized_volatility'])}</td><td class='warn'>{theme.pct(v['max_drawdown'])}</td></tr>"
@@ -1318,47 +1286,65 @@ def _per_asset_table(result: Mapping[str, Any]) -> str:
 def _insights_block(result: Mapping[str, Any]) -> str:
     found = insights_mod.evaluate(result)
     if not found:
-        return "<p class='note'>当前数据没有触发任何提醒——这本身也是一个结论：没有哪一项越过了阈值。</p>"
-    return '<div class="insights">' + "".join(
-        theme.insight_html(
-            {"level": i.level, "title": i.title, "card": i.card, "evidence": i.evidence}
-        )
+        return "<p class='note'>当前组合未触发提醒。</p>"
+    rows = [
+        theme.insight_html({"level": i.level, "title": i.title, "card": i.card, "evidence": i.evidence})
         for i in found
-    ) + "</div>"
+    ]
+    other = (
+        f'<details class="more"><summary>其余 {len(rows) - 2} 条提醒</summary>{"".join(rows[2:])}</details>'
+        if len(rows) > 2 else ""
+    )
+    return '<div class="insights">' + "".join(rows[:2]) + other + "</div>"
 
 
-def _unlocks_block(result: Mapping[str, Any]) -> str:
-    items = insights_mod.evaluate_unlocks(result.get("composition"))
-    cards: list[str] = []
-    for item in items:
-        triggered = bool(item["triggered"])
-        implemented = bool(item["implemented"])
-        if triggered and implemented:
-            badge, css = '<span class="badge on">已解锁</span>', "unlock on"
-        elif triggered:
-            badge, css = '<span class="badge pending">已触发 · 待接入</span>', "unlock on"
+def module_table(result: Mapping[str, Any]) -> str:
+    rows = []
+    for item in insights_mod.evaluate_unlocks(result.get("composition")):
+        if not item["implemented"]:
+            state = "待接入"
+        elif not item["triggered"]:
+            state = "需" + item["requirement_label"]
+        elif item["key"] in {"greeks", "hedge_simulation", "monte_carlo"}:
+            state = "教学模拟"
         else:
-            badge, css = f'<span class="badge">🔒 需{item["requirement_label"]}</span>', "unlock"
-        pending = f'<div class="s">待办：{theme.esc(item["pending"])}</div>' if not implemented and triggered else ""
-        hint = f'<div class="s">触发条件：{theme.esc(item["trigger"])}</div>'
-        body = ""
-        if triggered:
-            body = (
-                f'<details class="insight"><summary>先了解这个概念 →</summary>'
-                f'<div class="body">{theme.card_html(str(item["card"]))}</div></details>'
-            )
-        cards.append(
-            f'<div class="{css}"><div class="t">{theme.esc(item["title"])} {badge}</div>{hint}{pending}{body}</div>'
+            state = "已实现"
+        hint = item["pending"] or item["trigger"]
+        rows.append(f'<tr><td>{theme.esc(item["title"])}</td><td>{theme.esc(state)}</td>'
+                    f'<td class="prose-cell">{theme.esc(hint)}</td></tr>')
+    return ('<table><thead><tr><th>模块</th><th>状态</th><th>条件与限制</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def _allocation(result: Mapping[str, Any]) -> str:
+    weights = result["weights"]
+    arcs, rows = [], []
+    offset = 0.0
+    for i, (symbol, weight) in enumerate(weights.items()):
+        color = theme.SERIES_COLORS[i % len(theme.SERIES_COLORS)]
+        length = weight * 100
+        arcs.append(
+            f'<circle cx="60" cy="60" r="51" pathLength="100" stroke="{color}" '
+            f'stroke-dasharray="{max(0, length - 0.55):.4f} 100" stroke-dashoffset="{-offset:.4f}"/>'
         )
-    unlocked = sum(1 for i in items if i["triggered"])
+        offset += length
+        name = (result.get("names") or {}).get(symbol, symbol)
+        label = (result.get("labels") or {}).get(symbol, symbol)
+        rows.append(
+            f'<li title="{theme.esc(label)}"><i style="background:{color}"></i>'
+            f'<span>{theme.esc(name)}</span><small>{theme.esc(symbol)}</small><b>{weight:.0%}</b></li>'
+        )
     return (
-        f"<p class='note'>已触发 {unlocked}/{len(items)} 个模块。"
-        "配出对应结构才会出现——知识不是靠翻页找到的，是被你的组合问出来的。</p>"
-        '<div class="unlocks">' + "".join(cards) + "</div>"
+        '<div class="allocation"><div class="donut" aria-hidden="true">'
+        f'<svg viewBox="0 0 120 120" fill="none" stroke-width="12">{"".join(arcs)}</svg>'
+        f'<strong>{len(weights)}</strong>只标的</div><ul>{"".join(rows)}</ul></div>'
     )
 
 
-def render_dashboard(result: Mapping[str, Any], *, prefix: str = "", figs: dict[str, Any] | None = None) -> str:
+def render_dashboard(
+    result: Mapping[str, Any], *, prefix: str = "", figs: dict[str, Any] | None = None,
+    snapshot: news.Snapshot = news.SAMPLE,
+) -> str:
     """一个组合的完整仪表盘（不含页头页脚），供独立页与首屏档位切换共用。
 
     ``prefix`` 会加到每个图表容器的 id 前面。**这是必需的**：首屏把多个组合的仪表盘
@@ -1367,10 +1353,6 @@ def render_dashboard(result: Mapping[str, Any], *, prefix: str = "", figs: dict[
 
     ``figs`` 收集各图的 data/layout，由调用方写进独立的 ``data/*.figs.js``。
     """
-    weights_chips = " · ".join(
-        f"{theme.esc((result.get('labels') or {}).get(s, s))} {w:.0%}" for s, w in result["weights"].items()
-    )
-
     # 条件渲染：面板与图表数据必须**同时**出现或同时缺席，
     # 否则会出现"有容器没数据"或"有数据没容器"（后者会让 id 对齐测试失败，前者是空白图）。
     rates_data = result.get("rates") or {}
@@ -1389,79 +1371,102 @@ def render_dashboard(result: Mapping[str, Any], *, prefix: str = "", figs: dict[
             span=12,
         )
 
-    groups = (("overview", "概览"), ("risk", "风险与归因"), ("dca", "定投"),
-              ("exposure", "敞口与利率"), ("simulation", "情景实验"), ("coverage", "数据覆盖"))
+    sections = (
+        ("overview", "概览", "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"),
+        ("risk", "风险归因", "M12 2l8 4v5q0 7-8 11-8-4-8-11V6zM12 7v5m0 4h.01"),
+        ("dca", "定投表现", "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15h3"),
+        ("exposure", "敞口与利率", "M3 6h8m4 0h6M3 12h3m4 0h11M3 18h11m4 0h3M11 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z"),
+        ("market", "市场回顾", "M3 12a9 9 0 1 0 2-6L3 8m0-5v5h5m4-1v5l3 2"),
+        ("simulation", "情景实验", "M8 3h8m-6 0v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8"),
+        ("coverage", "数据覆盖", "M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"),
+    )
     navigation = '<nav class="section-nav" aria-label="分析分区">' + "".join(
-        f'<a href="#{theme.esc(prefix + key)}">{label}</a>' for key, label in groups
+        f'<a href="#{theme.esc(prefix + key)}">{theme.icon(path)}{label}</a>'
+        for key, label, path in sections
     ) + '</nav>'
-    def heading(key: str, label: str) -> str:
-        return f'<h2 class="section-heading span-12" id="{theme.esc(prefix + key)}">{label}</h2>'
 
-    return f"""
-{navigation}
-<div class="titlebar" id="{theme.esc(prefix)}overview">
-  <div>
-    <h1>{theme.esc(result['name'])}</h1>
-    <div class="q">{theme.esc(result['question'])}</div>
-  </div>
-  <div class="sub">{theme.esc(weights_chips)}<br>{theme.esc(result['start'])} ~ {theme.esc(result['end'])}（{result['n_obs']} 个交易日）</div>
-</div>
+    def group(key: str, body: str) -> str:
+        label = next(title for name, title, _ in sections if name == key)
+        return (f'<section class="report-section" id="{theme.esc(prefix + key)}" '
+                f'data-section="{key}" aria-label="{label}">{body}</section>')
 
-{_metrics_keyboard(result)}
-<div class="overview-insights">{_insights_block(result)}</div>
-<div class="chart-status" data-chart-key="{theme.esc(result['key'])}" role="status" aria-live="polite" hidden></div>
+    def plot(func, title: str, span: int = 6, extra: str = "", note: str = "") -> str:
+        return theme.panel(title, theme.figure_div_for(func, result, prefix, figs) + extra,
+                           span=span, subtitle=note)
 
-<div class="grid" style="margin-top:12px">
-  {theme.panel("净值与水下曲线", theme.figure_div_for(figures.fig_nav, result, prefix, figs), span=12)}
-  {heading("risk", "风险与收益归因")}
-  {theme.panel("收益归因", theme.figure_div_for(figures.fig_return_contribution, result, prefix, figs)
-    + "<p class='note'>归因用<b>对数贡献</b>（各标的的对数收益 × 权重）：它扣掉了每个标的自身的复利效应，"
-    + "量级与实际收益可比。算术贡献会被各标的自身的波动拖累主导（长周期里单一标的能到 +8000bp，"
-    + "而组合实际累计只有几十个百分点），那种数字无法解读。</p>"
-    + "<p class='note'>各标的对数贡献之和 "
-    + theme.pct((result.get('risk_contribution') or {}).get('log_contribution_sum'))
-    + "，组合实际对数收益 "
-    + theme.pct((result.get('risk_contribution') or {}).get('log_total_return'))
-    + "，差额 <b>"
-    + theme.pct((result.get('risk_contribution') or {}).get('rebalancing_effect'))
-    + "</b> 就是<b>再平衡/分散化效应</b>——由 Jensen 不等式它恒为非负："
-    + "每日再平衡会在波动中不断把权重拉回目标，从而多得一部分收益。</p>", span=6)}
-  {theme.panel("权重 vs 风险贡献", theme.figure_div_for(figures.fig_risk_vs_weight, result, prefix, figs), span=6)}
-  {theme.panel("再平衡规则的影响", _rebalance_table(result), span=6)}
-  {theme.panel("回撤最深的前五段", _drawdown_table(result), span=6)}
-  {heading("dca", "定投与持有表现")}
-  {theme.panel("定投：三种收益率口径", _dca_table(result), span=6)}
-  {theme.panel("定投：市值 vs 累计投入", theme.figure_div_for(figures.fig_dca, result, prefix, figs), span=6)}
-  {theme.panel("滚动一年夏普", theme.figure_div_for(figures.fig_rolling_sharpe, result, prefix, figs), span=4)}
-  {theme.panel("各标的单独持有", _per_asset_table(result), span=4)}
-  {theme.panel("各标的年化 vs 最大回撤", theme.figure_div_for(figures.fig_per_asset, result, prefix, figs), span=4)}
-  {heading("exposure", "敞口与利率环境")}
-  {theme.panel("因子敞口矩阵（热力图）", theme.figure_div_for(figures.fig_exposure_heatmap, result, prefix, figs), span=12)}
-  {theme.panel("敞口明细与拟合质量", _exposure_table(result), span=12)}
-  {rate_panels}
-  {duration_panel}
-  {heading("simulation", "情景与保护实验")}
-  {theme.panel("波动率期限结构", theme.figure_div_for(figures.fig_vol_term_structure, result, prefix, figs)
-    + "<p class='note'>不同回看窗口下的<b>历史</b>波动率。它不是隐含波动率——"
-    + "隐含波动率是市场对<b>未来</b>波动的定价，恐慌时会显著高于历史波动率，"
-    + "这正是「最需要保险时保险最贵」的来源。</p>", span=5)}
-  {theme.panel("保护成本曲线", theme.figure_div_for(figures.fig_protection_curve, result, prefix, figs), span=7)}
-  {theme.panel("保护成本与 Greeks（理论值）", _derivatives_table(result), span=12)}
-  {theme.panel("Delta-Gamma 复制：频率权衡", theme.figure_div_for(figures.fig_hedge_tradeoff, result, prefix, figs), span=5)}
-  {theme.panel("复制实验详情（误差、成本与近似边界）", _hedge_tables(result), span=7)}
-  {theme.panel("蒙特卡洛：终值分布扇形图", theme.figure_div_for(figures.fig_mc_fan, result, prefix, figs), span=7)}
-  {theme.panel("终值分布直方图", theme.figure_div_for(figures.fig_mc_histogram, result, prefix, figs), span=5)}
-  {theme.panel("收敛诊断：路径数够不够", theme.figure_div_for(figures.fig_mc_convergence, result, prefix, figs)
-    + "<p class='note'>标准误应大致按 1/√N 下降（双对数图上是一条斜率 −0.5 的直线）。"
-    + "偏离这条线说明结果对路径数仍敏感，那个数字就还在抖。</p>", span=5)}
-  {theme.panel("四个模型的结论对比", _monte_carlo_tables(result), span=7)}
-  {theme.panel("历史情节重放", theme.figure_div_for(figures.fig_episodes, result, prefix, figs)
-    + _episodes_block(result), span=12)}
-  {heading("coverage", "样本覆盖与模块状态")}
-  {theme.panel("组合样本覆盖", quality.coverage_html(result), span=12)}
-  {theme.panel("可解锁模块", _unlocks_block(result), span=12)}
-</div>
-"""
+    def grid(*panels: str) -> str:
+        return '<div class="grid">' + "".join(panels) + '</div>'
+
+    def notice(message: str) -> str:
+        return f'<p class="notice span-12">{theme.esc(message)}</p>'
+
+    overview = _metrics_keyboard(result) + grid(
+        plot(figures.fig_nav, "净值与回撤", 8, note="起始净值 1.00"),
+        theme.panel("资产配置", _allocation(result), span=4, subtitle="目标权重"),
+        theme.panel("组合提醒", _insights_block(result), span=12),
+    )
+    plan = result.get("dca_plan") or {}
+    frequency = dca.FREQ_LABELS.get(plan.get("freq", "monthly"), "")
+    dca_note = f'{frequency} · 基准每期 {plan.get("amount", 2000):,.0f} 元'
+    mc = result.get("monte_carlo") or {}
+    risk = result.get("risk_contribution") or {}
+    attribution = (
+        f'<p class="note">加权对数收益 {theme.pct(risk.get("log_contribution_sum"))} · '
+        f'组合对数收益 {theme.pct(risk.get("log_total_return"))} · '
+        f'差额 {theme.pct(risk.get("rebalancing_effect"))}</p>'
+    )
+    return (
+        f'<div class="titlebar"><div><h1>{theme.esc(result["name"])}</h1>'
+        '<span class="badge">历史回测</span></div>'
+        f'<p>{theme.esc(result["start"])} 至 {theme.esc(result["end"])}'
+        f' <span>·</span> {result["n_obs"]:,} 个交易日</p></div>'
+        + navigation
+        + f'<div class="chart-status" data-chart-key="{theme.esc(result["key"])}" '
+          'role="status" aria-live="polite" hidden></div>'
+        + group("overview", overview)
+        + group("risk", grid(
+            plot(figures.fig_return_contribution, "收益归因", extra=attribution, note="对数贡献"),
+            plot(figures.fig_risk_vs_weight, "权重与风险贡献", note="成分 VaR"),
+            theme.panel("再平衡规则对比", _rebalance_table(result)),
+            theme.panel("最深的五次回撤", _drawdown_table(result)),
+        ))
+        + group("dca", grid(
+            plot(figures.fig_dca, "定投市值与累计投入", 7, note=dca_note),
+            theme.panel("定投收益", _dca_table(result), span=5),
+            plot(figures.fig_rolling_sharpe, "滚动一年夏普比率", 4),
+            plot(figures.fig_per_asset, "年化收益与最大回撤", 4),
+            theme.panel("单独持有表现", _per_asset_table(result), span=4),
+        ))
+        + group("exposure", grid(
+            notice("美股因子覆盖有限。请结合拟合优度 R² 判断敞口估计是否可靠。"),
+            plot(figures.fig_exposure_heatmap, "因子敞口", 12, note="约束回归 · β"),
+            theme.panel("敞口明细与拟合质量", _exposure_table(result), span=12),
+            rate_panels, duration_panel,
+        ))
+        + group("market", grid(
+            news.panel(snapshot),
+            plot(figures.fig_episodes, "历史事件区间收益", 12, note="历史样本 · 非实时资讯"),
+            theme.panel("事件与组合表现", _episodes_block(result), span=12),
+        ))
+        + group("simulation", grid(
+            notice("仅供教学模拟。尚未接入期货行情和真实期权链，理论价格不可用于交易。"),
+            plot(figures.fig_vol_term_structure, "历史波动率", 5, note="不同回看窗口"),
+            plot(figures.fig_protection_curve, "认沽期权保护成本", 7, note="理论值"),
+            theme.panel("保护成本与 Greeks", _derivatives_table(result), span=12),
+            plot(figures.fig_hedge_tradeoff, "调仓频率与复制误差", 5),
+            theme.panel("Delta-Gamma 复制实验", _hedge_tables(result), span=7),
+            plot(figures.fig_mc_fan, "蒙特卡洛净值分位带", 7,
+                 note=str(mc.get("models", {}).get(mc.get("default_model"), {}).get("label", ""))),
+            plot(figures.fig_mc_histogram, "终值分布", 5),
+            plot(figures.fig_mc_convergence, "收敛诊断", 5, note="标准误与路径数"),
+            theme.panel("模型对比", _monte_carlo_tables(result), span=7),
+        ))
+        + group("coverage", grid(
+            theme.panel("组合样本覆盖", quality.coverage_html(result), span=12),
+            theme.panel("模块状态", module_table(result), span=12),
+            '<a class="span-12" href="about.html#quality">查看全库数据与采集校验 →</a>',
+        ))
+    )
 
 
 def render_preset_page(result: Mapping[str, Any], *, dashboard: str, root: str = "") -> str:
@@ -1472,7 +1477,7 @@ def render_preset_page(result: Mapping[str, Any], *, dashboard: str, root: str =
     """
     key = str(result.get("key", "preset"))
     body = (
-        dashboard
+        '<div class="gear-pane">' + dashboard + "</div>"
         + f'\n<script src="{root}assets/lab.js"></script>'
         + f'\n<script>labInitSingle("{key}", "{root}data/{key}.figs.js");</script>'
     )
@@ -1488,10 +1493,11 @@ def _gear_css(count: int) -> str:
     """档位切换所需的 :checked 规则（数量随组合数变化，因此动态生成）。"""
     rules = []
     for index in range(count):
+        rules.append(f'#gear{index}:focus-visible ~ .gear-labels label[for="gear{index}"] {{ outline:2px solid white; }}')
         rules.append(f'#gear{index}:checked ~ .gear-panes > #pane{index} {{ display:block; }}')
         rules.append(
             f'#gear{index}:checked ~ .gear-labels label[for="gear{index}"]'
-            " { background:var(--accent); color:#0b0e13; border-color:var(--accent); }"
+            " { background:#233b41; color:var(--accent); }"
         )
     return "<style>" + "".join(rules) + "</style>"
 
@@ -1505,29 +1511,25 @@ def render_index(
     root: str = "",
     data_quality: Sequence[Mapping[str, Any]] | None = None,
 ) -> str:
-    """首屏：**一进来就是数据**。档位切换用纯 CSS，图表数据按档位**懒加载**。
-
-    懒加载是必需的：三档的图表 JSON 合计约 785 KB（占原页面 85%），
-    一次性全塞进 HTML 既拖慢首屏也不可 diff。现在首屏只装载当前档位的数据，
-    切换时再取——每个档位一个独立文件，浏览器可缓存。
-    """
+    """用单选按钮切换示例组合，图表数据按需加载。"""
     inputs = "".join(
         f'<input class="gear-input" type="radio" name="gear" id="gear{i}"'
         f' data-key="{theme.esc(str(r.get("key")))}" data-src="{root}data/{theme.esc(str(r.get("key")))}.figs.js"'
         f'{" checked" if i == 0 else ""}>'
         for i, r in enumerate(results)
     )
+    short = {"three_asset": "股债金", "broad_plus_industry": "宽基＋行业",
+             "cross_border": "跨境资产", "tech_quant": "科技增强"}
     labels = "".join(
-        f'<label for="gear{i}">{theme.esc(r.get("name", r.get("key")))}</label>' for i, r in enumerate(results)
+        f'<label for="gear{i}" title="{theme.esc(r["name"])}">'
+        f'{theme.esc(short.get(r["key"], r["name"]))}</label>' for i, r in enumerate(results)
     )
     custom = (
-        '<details class="gear-custom"><summary>自定义组合 →</summary>'
-        '<div class="card" style="margin-top:8px">'
-        "<p>自定义权重要实时重算，属于<b>实算应用</b>（路线 C）。本地启动：</p>"
+        '<details class="gear-custom"><summary>＋ 自定义组合</summary>'
+        '<div class="card"><h3>在本地调整权重</h3>'
+        '<p>安装项目并采集行情后，运行</p>'
         '<div class="formula">python -m etf_lab.cli app</div>'
-        '<p>然后打开 <code>http://127.0.0.1:8080/lab</code> 拖动权重。<br>'
-        "静态页只做预计算——这样它零服务器、离线可用、也永远不会挂。</p>"
-        "</div></details>"
+        '<a href="http://127.0.0.1:8080/lab">打开本地实验室 ↗</a></div></details>'
     )
     panes = "".join(
         f'<section class="gear-pane" id="pane{i}">{dashboards.get(str(r.get("key")), "")}</section>'
@@ -1537,16 +1539,8 @@ def render_index(
 {_gear_css(len(results))}
 <div class="gear-wrap">
   {inputs}
-  <div class="gear-labels">{labels}{custom}</div>
+  <div class="gear-labels"><div>{labels}</div>{custom}</div>
   <div class="gear-panes">{panes}</div>
-</div>
-<div class="grid" style="margin-top:12px">
-  {theme.panel("数据质量快照", quality.dataset_html(data_quality) + f"<p class='note'>数据版本 <code>{theme.esc(data_version)}</code>；数据内容截至各表最新日期。</p>", span=12)}
-  {theme.panel("怎么读这个站", '''<p class="note">上面每一格数字里都有 <span class="hintmark">◂</span>，点开才是公式与「什么时候会骗人」。默认视图不放讲解。</p>
-  <p class="note">页面里的<b>洞察条</b>不是写好的文案，而是规则引擎读你这份组合算出来的数字后浮出来的——
-  换个组合，浮出来的提醒就变了。配出特定结构（含跨境、含债券、带对冲）还会解锁对应模块。</p>
-  <p class="note">图表数据按组合单独存放、切换时按需加载。曲线经过抽稀并保留极值点，
-  展示不包含所有逐日点；指标使用完整计算样本。</p>''', span=6)}
 </div>
 <script src="{root}assets/lab.js"></script>
 <script>labInitTabs();</script>
@@ -1572,6 +1566,7 @@ def html_blocks(result: Mapping[str, Any]) -> dict[str, str]:
         "rates": _rates_tables(result),
         "duration": _duration_tables(result),
         "derivatives": _derivatives_table(result),
+        "episodes": _episodes_block(result),
         "hedge": _hedge_tables(result),
         "monte_carlo": _monte_carlo_tables(result),
     }
@@ -1587,13 +1582,16 @@ def render_concepts(*, root: str = "") -> str:
         "greeks", "protection_cost", "monte_carlo", "tail_crossover",
         "delta_gamma_replication", "hedging",
     ]
-    cards = "".join(theme.card_html(k) for k in keys)
-    body = f"""
-<div class="titlebar"><div><h1>知识附录</h1>
-<div class="q">这里只是索引。正常使用不需要来这一页——每张卡片都能从某个数字或某条洞察就地展开。</div></div></div>
-{theme.panel("全部知识卡片", f'<div style="columns:2;column-gap:14px">{cards}</div>', span=12)}
-"""
-    return _page("知识附录 · ETF 组合数值实验室", body, root=root)
+    groups = (("收益与风险", keys[:9]), ("相关性与归因", keys[9:17]),
+              ("市场与利率", keys[17:23]), ("期权与模拟", keys[23:]))
+    body = '<div class="titlebar"><h1>知识库</h1><p>展开查看公式、含义与局限</p></div><div class="grid">'
+    for title, topics in groups:
+        cards = "".join(
+            f'<details class="topic"><summary>{theme.esc(teaching.card(k)["title"])}</summary>'
+            f'{theme.card_html(k)}</details>' for k in topics
+        )
+        body += theme.panel(title, cards)
+    return _page("知识库 · ETF 组合数值实验室", body + "</div>", root=root, active="concepts")
 
 
 def render_about(
@@ -1602,6 +1600,8 @@ def render_about(
     results: Sequence[Mapping[str, Any]] = (),
 ) -> str:
     rules = (
+        ("组合优化", "暂未实现。示例权重预先设定，本地应用可手动调整。"),
+        ("图表与指标", "曲线抽样展示并保留极值。指标基于完整样本，缩放图表不会重算。"),
         ("复权口径", "ETF 收益统一使用前复权收盘价；未复权价与复权因子用于诊断。"),
         ("风险敞口", "已实现 RBSA 收益法风格分析，是回归估计而非成分股穿透；美股因子仍不完整，须结合拟合质量阅读。"),
         ("再平衡", "默认每日再平衡、单边成本 0 bp；实算应用可调整规则与成本，以各组合面板为准。"),
@@ -1620,12 +1620,12 @@ def render_about(
         f'<td>{theme.esc(source_labels.get(r["rf_source"], r["rf_source"]))}</td>'
         f'<td>{theme.esc(r["start"])} ~ {theme.esc(r["end"])}</td></tr>' for r in results
     ) + '</tbody></table>' if results else '<p class="note">实际参数以组合报告为准。</p>'
-    body = '<div class="titlebar"><h1>关于与口径</h1></div><div class="grid">' + (
+    body = '<div class="titlebar"><h1>数据与口径</h1></div><div class="grid">' + (
         theme.panel("计算口径", rules_html, span=12)
         + theme.panel("本次报告实际参数", actual + '<p class="note"><a href="build-manifest.json">下载本次构建清单</a>：代码与数据摘要、依赖版本、组合参数及模拟设置。</p>', span=12)
-        + theme.panel("数据质量快照", quality.dataset_html(data_quality), span=12)
+        + '<div id="quality" class="span-12">' + theme.panel("数据质量快照", quality.dataset_html(data_quality), span=12) + "</div>"
     ) + '</div>'
-    return _page("口径 · ETF 组合数值实验室", body, root=root, data_version=data_version)
+    return _page("数据与口径 · ETF 组合数值实验室", body, root=root, data_version=data_version, active="about")
 
 
 def export_preset_prices(con, out_dir: Path) -> Path | None:
@@ -1634,7 +1634,8 @@ def export_preset_prices(con, out_dir: Path) -> Path | None:
     return export(con, out_dir)
 
 
-def build(out_dir: str | Path = "docs", db_path: str | Path | None = None, rf_annual: float | None = None) -> Path:
+def build(out_dir: str | Path = "docs", db_path: str | Path | None = None,
+          rf_annual: float | None = None, *, news_db: Path | None = None) -> Path:
     """保留 CLI 调用入口，延迟导入以避免循环依赖。"""
     from etf_lab.reports.site_builder import build as build_site
-    return build_site(out_dir, db_path, rf_annual)
+    return build_site(out_dir, db_path, rf_annual, news_db=news_db)
