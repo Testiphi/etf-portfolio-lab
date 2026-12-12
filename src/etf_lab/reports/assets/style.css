@@ -66,6 +66,7 @@ h3 .badge { margin-left:8px }
 .tile:nth-child(2) .icon { color:#80aaff; background:#1e304c }
 .tile:nth-child(3) .icon { color:#b79cff; background:#2a2743 }
 .tile:nth-child(4) .icon { color:var(--warn); background:#382931 }
+.tile[open] { grid-column:span 2 }
 .tile[open] .icon { display:none }
 .report-section>.tiles>.tile:first-child .val,.ok { color:var(--accent) }
 .warn-val,.warn-text,b.warn,td.warn { color:var(--warn) }
@@ -102,8 +103,15 @@ details[open]:not(.tile)>summary::after { transform:rotate(225deg); margin-botto
 .topic .card h3:not(:has(.badge)) { display:none }
 .card p,.body p,.note { margin:8px 0 }
 .card strong,.more { color:var(--fg) }
-.formula,code { background:var(--bg); padding:3px 6px; font:13px/1.7 Consolas,monospace; color:var(--gold); border-radius:6px }
-.formula { padding:10px; margin:10px 0 }
+code { background:var(--bg); padding:3px 6px; font:13px/1.7 Consolas,monospace; color:var(--gold); border-radius:6px }
+.formula { padding:12px; margin:10px 0; background:var(--bg); border-radius:9px; color:var(--gold) }
+.formula small { display:block; font:13px/1.6 "Segoe UI","Microsoft YaHei",sans-serif; color:var(--muted); margin-top:8px }
+.equation { overflow-x:auto; font-size:18px; padding:6px 0 }
+.equation math { width:max-content; margin:auto }
+.math-notes>summary { color:var(--accent); font-size:14px }
+.math-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); gap:12px; padding-top:10px }
+.math-grid>div { min-width:0 }
+@media(max-width:480px) { .equation { font-size:16px } .formula { padding:8px } }
 .notice,.chart-status { background:#282521; color:#f3c98c; padding:12px 18px; border-radius:9px }
 .chart-status { margin-bottom:12px }
 .chart-status button { margin-left:10px; color:var(--fg); background:var(--panel); padding:6px 10px; border:1px solid var(--line); cursor:pointer }

@@ -10,7 +10,7 @@ from typing import Any, Mapping
 import plotly.graph_objects as go
 import plotly.io as plotly_io
 
-from etf_lab.content import teaching
+from etf_lab.content import formulas, teaching
 
 # 深色配色。低饱和背景 + 高对比文字，避免长时间阅读疲劳。
 PALETTE = {
@@ -95,7 +95,7 @@ def card_html(key: str) -> str:
     body = "".join(parts)
     if card.get("story"):
         body += f'<p class="story">{esc(card["story"].replace("**", ""))}</p>'
-    body += f'<div class="formula">{esc(card["formula"])}</div>'
+    body += formulas.block(key)
     body += f'<p><strong>含义</strong> {esc(card["means"].replace("**", ""))}</p>'
     body += f'<p class="mislead"><strong>局限</strong> {esc(card["misleads"].replace("**", ""))}</p>'
     return f'<div class="card">{body}</div>'

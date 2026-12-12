@@ -31,6 +31,7 @@ from etf_lab.data import repo
 from etf_lab.etl import fund_nav
 from etf_lab.presets import PRESETS, PortfolioSpec
 from etf_lab.reports import news, quality
+from etf_lab.content import formulas
 from etf_lab.reports import figures, insights as insights_mod, theme
 
 RF_ANNUAL_DEFAULT = 0.02
@@ -357,8 +358,8 @@ def _monte_carlo_block(nav: pd.Series, rf_annual: float) -> dict[str, Any]:
             "warning": default.warning,
             "note": (
                 "所有模型都只用**历史收益**拟合：它模拟不出历史里没出现过的极端事件。"
-                "达标概率 = 终值 ≥ 期初 ×(1+目标年化)^年数 的路径占比；"
-                "深度回撤概率 = 途中触及阈值（比只看终值更贴近实际体验）"
+                "达标概率统计终值达到目标的路径占比；"
+                "深度回撤概率统计途中触及阈值的路径占比（比只看终值更贴近实际体验）"
             ),
         }
     except Exception:  # noqa: BLE001 - 模拟失败不应影响其它面板
@@ -548,7 +549,7 @@ def _rates_block(
         "reliable_symbols": sorted(reliable),
         "bond_weight": round(float(sum(weights.get(s, 0.0) for s in reliable)), 6),
         "note": (
-            "久期用「该标的的日收益对收益率变动的回归」反推（ΔP/P ≈ −D·Δy）；"
+            "久期用「该标的的日收益对收益率变动的回归」反推；"
             "只有 R² ≥ 0.2 的标的进入情景表，其余列入估计表但标注为无参考价值。"
             "未建模的资产（股票、商品等）的利率敏感性不计入冲击。"
         ),
@@ -725,7 +726,7 @@ def _premium_block(con, symbols: Sequence[str], weights: Mapping[str, float], st
             "weighted_latest": round(weighted_latest, 6),
             "max_abs_symbol": worst,
             "as_of": max(per_symbol[s]["as_of"] for s in per_symbol),
-            "note": "折溢价 = 未复权收盘价 / 单位净值 − 1；净值为基金公司披露口径",
+            "note": "折溢价按未复权收盘价与单位净值计算；净值为基金公司披露口径",
         }
     except Exception:  # noqa: BLE001 - 缺净值数据不影响其它面板
         return {}
@@ -1369,7 +1370,7 @@ def render_dashboard(
     if (result.get("composition") or {}).get("has_bond") and rates_data.get("scenarios"):
         duration_panel = theme.panel(
             "久期与利率冲击",
-            theme.figure_div_for(figures.fig_rate_scenarios, result, prefix, figs) + _duration_tables(result),
+            theme.figure_div_for(figures.fig_rate_scenarios, result, prefix, figs) + _duration_tables(result) + formulas.details("duration"),
             span=12,
         )
 
@@ -1428,14 +1429,14 @@ def render_dashboard(
           'role="status" aria-live="polite" hidden></div>'
         + group("overview", overview)
         + group("risk", grid(
-            plot(figures.fig_return_contribution, "收益归因", extra=attribution, note="对数贡献"),
-            plot(figures.fig_risk_vs_weight, "权重与风险贡献", note="成分 VaR"),
+            plot(figures.fig_return_contribution, "收益归因", extra=attribution + formulas.details("attribution"), note="对数贡献"),
+            plot(figures.fig_risk_vs_weight, "权重与风险贡献", note="成分 VaR", extra=formulas.details("risk_contribution")),
             theme.panel("再平衡规则对比", _rebalance_table(result)),
             theme.panel("最深的五次回撤", _drawdown_table(result)),
         ))
         + group("dca", grid(
             plot(figures.fig_dca, "定投市值与累计投入", 7, note=dca_note),
-            theme.panel("定投收益", _dca_table(result), span=5),
+            theme.panel("定投收益", _dca_table(result) + formulas.details("xirr"), span=5),
             plot(figures.fig_rolling_sharpe, "滚动一年夏普比率", 4),
             plot(figures.fig_per_asset, "年化收益与最大回撤", 4),
             theme.panel("单独持有表现", _per_asset_table(result), span=4),
@@ -1455,13 +1456,13 @@ def render_dashboard(
             notice("仅供教学模拟。本面板使用历史波动率。独立的股指期货和真实期权链历史快照见工作台。"),
             plot(figures.fig_vol_term_structure, "历史波动率", 5, note="不同回看窗口"),
             plot(figures.fig_protection_curve, "认沽期权保护成本", 7, note="理论值"),
-            theme.panel("保护成本与 Greeks", _derivatives_table(result), span=12),
-            plot(figures.fig_hedge_tradeoff, "调仓频率与复制误差", 5),
+            theme.panel("保护成本与 Greeks", _derivatives_table(result) + formulas.details("protection_cost", "greeks"), span=12),
+            plot(figures.fig_hedge_tradeoff, "调仓频率与复制误差", 5, extra=formulas.details("delta_gamma_replication")),
             theme.panel("Delta-Gamma 复制实验", _hedge_tables(result), span=7),
             plot(figures.fig_mc_fan, "蒙特卡洛净值分位带", 7,
                  note=str(mc.get("models", {}).get(mc.get("default_model"), {}).get("label", ""))),
             plot(figures.fig_mc_histogram, "终值分布", 5),
-            plot(figures.fig_mc_convergence, "收敛诊断", 5, note="标准误与路径数"),
+            plot(figures.fig_mc_convergence, "收敛诊断", 5, note="标准误与路径数", extra=formulas.details("mc_goal")),
             theme.panel("模型对比", _monte_carlo_tables(result), span=7),
         ))
         + group("coverage", grid(

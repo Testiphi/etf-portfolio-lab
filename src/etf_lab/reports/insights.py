@@ -171,7 +171,7 @@ def rule_arithmetic_vs_geometric_gap(result: Mapping[str, Any]) -> Insight | Non
         return None
     vol = _f(result, "metrics", "annualized_volatility")
     theory = (float(vol) ** 2 / 2) if vol is not None else None
-    extra = f"，理论近似 σ²/2 = {theory:.2%}" if theory is not None else ""
+    extra = f"，理论近似值 {theory:.2%}" if theory is not None else ""
     return Insight(
         key="arithmetic_geometric_gap",
         level="info",

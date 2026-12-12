@@ -324,7 +324,7 @@ def fig_mc_convergence(result: dict) -> go.Figure:
         if xs and ys and ys[0] > 0:
             ideal = [ys[0] * np.sqrt(xs[0] / x) for x in xs]
             fig.add_trace(
-                go.Scatter(x=xs, y=ideal, name="理想 1/√N", mode="lines", line={"color": P["muted"], "dash": "dash", "width": 1})
+                go.Scatter(x=xs, y=ideal, name="理论标准误", mode="lines", line={"color": P["muted"], "dash": "dash", "width": 1})
             )
     fig.update_layout(
         title="收敛诊断：标准误 vs 路径数",
@@ -422,7 +422,7 @@ def fig_rate_scenarios(result: dict) -> go.Figure:
 
 
 def fig_hedge_tradeoff(result: dict) -> go.Figure:
-    """频率权衡：双对数图上误差 ∝ √Δt、成本 ∝ 1/Δt，交点就是最优频率。
+    """频率权衡：双对数图分别展示离散复制误差与按实际成交额计收的成本。
 
     这张图是整个复制实验的核心——两条方向相反的幂律线，把"多久调一次仓"
     从经验问题变成可计算的交叉点。
@@ -435,7 +435,7 @@ def fig_hedge_tradeoff(result: dict) -> go.Figure:
             go.Scatter(
                 x=xs,
                 y=[row["error_std"] for row in runs],
-                name="复制误差标准差（∝ √Δt）",
+                name="复制误差标准差",
                 mode="lines+markers",
                 line={"color": P["accent"], "width": 2},
             )
@@ -444,7 +444,7 @@ def fig_hedge_tradeoff(result: dict) -> go.Figure:
             go.Scatter(
                 x=xs,
                 y=[row["mean_cost"] for row in runs],
-                name="累计交易成本（∝ 1/Δt）",
+                name="累计交易成本",
                 mode="lines+markers",
                 line={"color": P["warn"], "width": 2},
             )

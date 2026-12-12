@@ -42,7 +42,7 @@ import pandas as pd
 from nicegui import app, ui
 
 from etf_lab import __version__, universe
-from etf_lab.content import teaching
+from etf_lab.content import formulas, teaching
 from etf_lab.core import dca as dca_core
 from etf_lab.core import returns as returns_core
 from etf_lab.core import synthetic as synthetic_core
@@ -184,7 +184,11 @@ body.body--dark { background:#0b1019; color:#eaf1fa; font:14px/1.65 "Segoe UI","
 .nicegui-content .q-tab--active,.ok { color:#53debf; }
 .nicegui-content .q-field { max-width:100%; min-width:155px; }
 .nicegui-content .q-slider { min-width:110px; }
-.formula { font:13px/1.6 Consolas,monospace; background:#0b1019; color:#f2ba68; padding:8px; border-radius:6px; }
+.formula { background:#0b1019; color:#f2ba68; padding:12px; border-radius:8px; }
+.formula small { color:#b6c4d7; font-size:13px; }
+.equation { overflow-x:auto; font-size:18px; padding:6px 0; }
+.equation math { width:max-content; margin:auto; }
+.q-expansion-item__content { min-width:0; }
 .warn,.warn-text { color:#ff998e; }
 .muted,.note { color:#a5b7cc; font-size:13px; }
 .lab-grid,.lab-metrics,.weight-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; width:100%; }
@@ -374,6 +378,16 @@ def _render_analysis_tabs(result: dict[str, Any]) -> None:
                     if html.strip():
                         ui.html(html).classes("report-html")
                         rendered = True
+                for key in block_keys:
+                    topics = {
+                        "dca": ("xirr",),
+                        "duration": ("duration",),
+                        "derivatives": ("protection_cost", "greeks"),
+                        "monte_carlo": ("mc_goal",),
+                        "hedge": ("delta_gamma_replication",),
+                    }.get(key)
+                    if topics and rendered:
+                        ui.html(formulas.details(*topics)).classes("report-html")
                 if not rendered:
                     ui.label("该模块需要更多数据或特定持仓结构，当前不可用。").classes("muted")
 
@@ -403,9 +417,9 @@ def _insights_block(result: dict[str, Any]) -> None:
         with ui.expansion(item.title).classes(f"w-full {color} bg-gray-800"):
             card = teaching.card(item.card)
             ui.label(card["title"]).classes("font-semibold")
-            ui.html(f'<div class="formula">{card["formula"]}</div>')
-            ui.label(f"说明什么：{card['means']}")
-            ui.label(f"什么时候会骗人：{card['misleads']}").classes("warn")
+            ui.html(formulas.block(item.card)).classes('w-full')
+            ui.label('说明什么：' + card['means'].replace('**', ''))
+            ui.label('局限：' + card['misleads'].replace('**', '')).classes("warn")
             if item.evidence:
                 ui.table(
                     columns=[
