@@ -190,6 +190,9 @@ def export(con, out: Path, rf: float, version: str, page, snapshot, study=None) 
     body = body.replace(
         "__EVENTS__", (assets / "events.html").read_text(encoding="utf8")
     )
+    from etf_lab.content import formulas
+
+    body = formulas.studio(body)
     body = body.replace(
         "__META__", json.dumps(meta, ensure_ascii=False).replace("<", r"\u003c")
     )

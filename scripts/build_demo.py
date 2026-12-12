@@ -5,6 +5,7 @@ import json
 import math
 import random
 import re
+import sys
 import tomllib
 from datetime import date, timedelta
 from pathlib import Path
@@ -12,6 +13,9 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "src/etf_lab/reports/assets"
+sys.path.insert(0, str(ROOT / "src"))
+from etf_lab.content import formulas
+
 OUT = ROOT / "dist"
 JS = (
     "engine",
@@ -102,6 +106,7 @@ def render():
     ui = asset("studio.html")
     ui = ui[ui.index('<div id="studio">') : ui.index("<script src=")]
     ui = ui.replace("__RESEARCH__", asset("opt.html"))
+    ui = formulas.studio(ui)
     ui = re.sub(r"__([A-Z]+)__", "", ui)
     ui = re.sub(r'<button data-tool="(?:chainLab|events|riskLab)">.*?</button>', "", ui)
     ui = re.sub(r'<details id="health">.*?</details>', "", ui, flags=re.S)

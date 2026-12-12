@@ -39,10 +39,29 @@ def check(api, name, origin, capture):
         if capture and w in (390, 1366) and view == "charts":
             page.screenshot(path=OUT / f"{name}-{w}.png", full_page=True)
 
+    def check_math():
+        page.locator("#method").evaluate("el=>el.closest('details').open=true")
+        panel = page.locator("details:has(> #method) .math-notes")
+        panel.locator("summary").click()
+        assert panel.locator("math").count() >= 6
+        assert panel.locator("mfrac").first.is_visible()
+        width(320, "formulas")
+        panel.locator("summary").click()
+
     try:
+        page.goto((DOCS / "concepts.html").as_uri())
+        assert page.locator(".topic .formula").count() == 29
+        page.locator(".topic").evaluate_all("ds=>ds.forEach(d=>d.open=true)")
+        for w in WIDTHS:
+            width(w, "concepts")
+            assert page.locator(".topic math").evaluate_all(
+                """ms=>ms.length>=29 && ms.every(m=>m.getBoundingClientRect().height>5
+                && m.querySelector('annotation') && !m.querySelector('merror'))"""
+            )
         page.goto(origin + "lab.html")
         wait()
         assert page.evaluate("labTimings.mode") == "Worker"
+        check_math()
         page.click("#health summary")
         assert page.locator("#healthTable tbody tr").count() == 14
         width(320, "health")
@@ -121,6 +140,7 @@ def check(api, name, origin, capture):
         page.on("request", lambda r: requests.append(r.url))
         page.goto(demo)
         wait()
+        check_math()
         assert page.locator("#share").is_hidden()
         assert "非真实行情" in page.inner_text("body")
         for w in WIDTHS:
