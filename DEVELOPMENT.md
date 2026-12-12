@@ -197,7 +197,7 @@ src/etf_lab/
 | ETF 行情 | 腾讯公开接口（主源） | **前复权**用于一切收益计算；同时保留未复权价与复权因子 |
 | ETF 行情校验 | 搜狐公开接口（未复权） | 逐日交叉比对，中位差异为 0 |
 | 指数行情 | 腾讯公开接口 | 指数不可直接交易，用于补 ETF 上市时间短的样本不足，以及作为 RBSA 因子。港股指数（恒生/恒生科技）可采；**美股指数这个接口没有日线** |
-| 基金净值 | 天天基金（`f10/lsjz`）+ 新浪兜底 | 折溢价 = 未复权收盘价 / 单位净值 − 1；QDII 净值有披露滞后 |
+| 基金净值 | 天天基金（`f10/lsjz`）+ 新浪兜底 | 折溢价 $\pi_t=\frac{P_t^{\rm close}}{\mathrm{NAV}_t}-1$；QDII 净值有披露滞后 |
 | 国债收益率曲线 | **中债官方（主源）** + 新浪（兜底） | 8 个期限。固定无风险利率取快照 1 年期，**页面显示所用值**；久期由收益对收益率变动的回归反推 |
 | 汇率 | **新浪中行牌价（取央行中间价）** | USDCNY 历史序列。用中间价而非牌价：牌价含买卖价差，拿它算收益会把价差当成汇率波动。**美元现金也有它才能构造** |
 | 现金与美元 | 合成资产（不来自采集） | 人民币现金按国债曲线短端逐日计息；美元现金 = 汇率变动 +（可选）利率假设，**默认不生息**（美债利率历史只有近 4 年，套用会高估早期年份） |
@@ -234,7 +234,7 @@ src/etf_lab/
 | 模块 | 门槛 |
 |---|---|
 | 期权定价 | BS 对齐标准算例；Greeks 与有限差分误差 < 1e-4；IV 反解残差 < 1e-6 |
-| 蒙特卡洛 | 欧式看涨 MC 价格与 BS 闭式解一致；标准误按 1/√N 收敛 |
+| 蒙特卡洛 | 欧式看涨 MC 价格与 BS 闭式解一致；标准误按 $1/\sqrt N$ 收敛 |
 | 回测引擎 | 已知构造序列（恒定收益、单次分红）偏差为 0 |
 | 定投 | XIRR 用已知现金流算例校验 |
 | 优化 | 权重和为 1、约束生效、极端输入（单资产/全相关/缺失）不崩 |
@@ -263,7 +263,7 @@ src/etf_lab/
 - [ ] 连续到期日历、盘中期权报价、全量时点持仓和跨市场历史因子
 - [x] 自定义资产价格与汇率冲击
 - [x] M7 组合优化、有效前沿、等风险贡献和滚动样本外评估
-- [x] M8 Delta-Gamma 复制与再平衡频率（`core/hedge.py`）：误差 ∝ √Δt、成本 ∝ 1/Δt，
+- [x] M8 Delta-Gamma 复制与再平衡频率（`core/hedge.py`）：误差 $\sigma_E\propto\sqrt{\Delta t}$，成本 $C=c\sum_i S_i\lvert\Delta q_i\rvert$，
       模拟与 Boyle–Emanuel 解析预期的比值 1.06~1.15，最优频率随成本水平移动
 - [x] M9 现金与外币现金：人民币现金（按曲线计息）、美元现金（汇率 + 可选利率假设），
       以及可配置的**再平衡规则**（日/月/季/年/买入持有/偏离阈值）与完整定投选项
@@ -277,3 +277,18 @@ src/etf_lab/
 ## 许可证
 
 自有代码采用 [MIT](LICENSE)。完整行情库不随仓库分发，静态站与安装包包含第三方数据或衍生结果。公开范围见 [数据与分发](DATA-RIGHTS.md)。
+
+## 离线公式排版
+
+修改 `src/etf_lab/content/formulas.py` 中的 LaTeX 原文与符号说明后，在仓库根目录重新生成 `mathml.json`。只有修改公式时需要 Node 和 KaTeX，静态站、NiceGUI 和模拟包均直接使用预编译结果。以下为 PowerShell 示例。
+
+```powershell
+npm.cmd install --prefix .cache/math --no-audit --no-fund --ignore-scripts katex@0.16.22
+$env:NODE_PATH = "$PWD/.cache/math/node_modules"
+python scripts/build_math.py
+python scripts/build_math.py --check
+python -m pytest tests/test_math.py
+python scripts/build_demo.py
+```
+
+发布前按数据批次流程重建完整站点。公式仅接受仓库中的表达式，编译时关闭信任模式并拒绝语法错误。静态页面中每条 MathML 的 `annotation` 保留 LaTeX 源码，NiceGUI 默认清洗 HTML 后显示数学结构。使用支持 MathML 的现代浏览器。

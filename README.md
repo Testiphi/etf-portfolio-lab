@@ -4,11 +4,15 @@
 
 打开工作台，点 **复制并对比**，再拖动副本的权重。两组使用相同交易日和基准，原组合保留。继续进入「组合优化」，可以检验训练期选出的权重在后续行情中的表现。
 
-**1.0.0rc1 · 本地候选**　[验收记录](ACCEPTANCE-1.0.0rc1.md) · [架构](ARCHITECTURE.md) · [开发指南](DEVELOPMENT.md) · [分发范围](DATA-RIGHTS.md)
+**1.0.0rc1 · 候选版**　[验收记录](ACCEPTANCE-1.0.0rc1.md) · [架构](ARCHITECTURE.md) · [开发指南](DEVELOPMENT.md) · [分发范围](DATA-RIGHTS.md)
 
 ![使用模拟资产演示组合调权与回测](assets/rc1/demo.png)
 
 ## 先试一下
+
+[打开工作台](https://testiphi.github.io/etf-portfolio-lab/lab.html) · [浏览公式与知识库](https://testiphi.github.io/etf-portfolio-lab/concepts.html)
+
+在工作台展开「计算口径与使用范围」或优化面板的「约束与计算假设」，点击「查看公式」。公式由 LaTeX 预编译，离线打开也能阅读。
 
 **独立模拟演示**只需要 Python 3.11 及以上来生成文件，无需安装项目依赖。
 
@@ -18,7 +22,7 @@ python scripts/build_demo.py
 
 双击生成的 `dist/ETF-Lab-Demo.html`，或解压 `dist/ETF-Lab-Demo.zip` 后打开 `index.html`。六个资产与基准均为模拟路径。生成后可以断网使用。
 
-**本地研究版**可直接打开 [docs/lab.html](docs/lab.html)，无需注册。包含 14 只 ETF、6 个基准、最多 4 组同期回测，以及事件、持仓和衍生品研究。[示例报告](docs/index.html)提供定投、风险归因、利率情景与模拟。候选版未上线，真实数据分发权限仍待确认。
+**本地研究版**可直接打开 [docs/lab.html](docs/lab.html)，无需注册。包含 14 只 ETF、6 个基准、最多 4 组同期回测，以及事件、持仓和衍生品研究。[示例报告](docs/index.html)提供定投、风险归因、利率情景与模拟。真实数据分发权限仍待确认。
 
 ## 可以验证什么
 
