@@ -8,9 +8,9 @@
     "source": "https://github.com/Testiphi/TrendRadar/blob/5f164d47a9ed2a98fed6eb304021441218305411/output/news/2025-12-26.db",
     "sha256": null
   },
-  "generated_at_utc": "2026-12-12T05:05:23.305175+00:00",
+  "generated_at_utc": "2026-12-12T05:08:57.011993+00:00",
   "code_version": "0.7.0",
-  "source_sha256": "9fbca56d4c7dd883ad6e83335f10a760e1deeb7834d49c9227dc24fafea408e5",
+  "source_sha256": "2f3416f027c37e722ee150d0275552726a9d1966da025ac151b80475bfb7cb6b",
   "data_version": "20261006T185727",
   "database_sha256": "b78470020c2029aa8fdc15f2f9a84ab42d6a8c0a0384b5d9dd4071b06545d0fa",
   "requirements_lock_sha256": "d43e99263eca7616146d77eefeb3cd99f93ea1ca3b76efb6bdb42d81ae0cc3d9",

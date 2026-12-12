@@ -66,6 +66,64 @@ def check_tail(old, new):
         raise ValueError("历史价格发生修订，禁止直接拼接")
 
 
+def verify_extension(con, code, cutoff):
+    """Strict comparison of every newly admitted day, independent of old discrepancies."""
+    raw = con.execute(
+        "SELECT date,close FROM etf_price WHERE symbol=? AND date>? ORDER BY date",
+        [code, cutoff],
+    ).df()
+    if raw.empty:
+        raise ValueError(f"{code} 缺少新增行情")
+    import pandas as pd
+
+    raw["date"] = pd.to_datetime(raw["date"])
+    with fetch._session() as session:
+        q = fetch.verify_against_sohu(
+            code, raw, cutoff + timedelta(days=1), None, session
+        )
+    if not q.get("checked") or q.get("warning") or q.get("overlap") != len(raw):
+        raise ValueError(f"{code} 新增日期未全部通过校验：{q}")
+    return q
+
+
+def rebuild_adjusted(con, source, code):
+    """Refresh only a restated adjusted series. Require full calendar and raw-close agreement."""
+    previous = dict(
+        source.execute(
+            "SELECT date,close FROM etf_price WHERE symbol=?", [code]
+        ).fetchall()
+    )
+    cutoff = max(previous)
+    reports = fetch.fetch_etf_prices(con, symbols=[code], start=min(previous))
+    record = reports[0]
+    quality = record.quality or {}
+    if not record.ok or not quality.get("checked"):
+        raise ValueError(f"{code} 修订未通过独立源核验")
+    actual = dict(
+        con.execute(
+            "SELECT date,close FROM etf_price WHERE symbol=?", [code]
+        ).fetchall()
+    )
+    if record.rows != len(actual) or any(
+        not math.isclose(actual[d], x, abs_tol=1e-9) for d, x in previous.items()
+    ):
+        raise ValueError(f"{code} 原始收盘价修订或复权数据不完整")
+    if not any(d > cutoff for d in actual):
+        raise ValueError(f"{code} 缺少新行情")
+    extension = verify_extension(con, code, cutoff)
+    print("Verified adjusted series", code, record.rows, extension, flush=True)
+    if quality.get("warning"):
+        print(
+            "Historical raw quote warning retained",
+            code,
+            quality["warning"],
+            flush=True,
+        )
+    return dict(
+        symbol=code, previous_end=str(cutoff), full_history=quality, extension=extension
+    )
+
+
 def refresh(src, target, loader=None):
     if src.resolve() == target.resolve():
         raise ValueError("输出不能覆盖原库")
@@ -102,30 +160,54 @@ def refresh(src, target, loader=None):
                     reports = fetch.fetch_etf_prices(
                         con, start=start
                     ) + fetch.fetch_index_prices(con, start=start)
-                    if any(
-                        not r.ok
-                        or not r.start
-                        or date.fromisoformat(r.start)
-                        > next(
-                            (d for _, _, _, k, d in rows if k == r.key), date.today()
-                        )
-                        or (
-                            r.target == "etf_price"
-                            and (
-                                not (r.quality or {}).get("checked")
-                                or r.quality.get("warning")
-                            )
-                        )
-                        for r in reports
-                    ):
-                        raise ValueError("行情源缺失或未通过交叉校验")
+                    latest = {(table, k): d for table, _, _, k, d in rows}
+                    problems = []
+                    for r in reports:
+                        quality = r.quality or {}
+                        reason = None
+                        if not r.ok or not r.start or not r.end:
+                            reason = "采集失败"
+                        elif date.fromisoformat(r.start) > latest.get(
+                            (r.target, r.key), date.today()
+                        ):
+                            reason = "缺少重叠日"
+                        elif r.target == "etf_price":
+                            if not quality.get("checked"):
+                                reason = "校验源不可用"
+                            elif quality.get("warning"):
+                                reason = quality["warning"]
+                            elif quality.get("last") != r.end:
+                                reason = "校验源未覆盖末日"
+                        if reason:
+                            problems.append(f"{r.key} {reason}")
+                    if problems:
+                        raise ValueError("；".join(problems))
                 # Restore original listing metadata after fetching only a tail.
                 ends = set()
+                repaired = []
                 for table, key, field, code, last in rows:
                     sql = f"SELECT date,{field} FROM {table} WHERE {key}=? AND date>=?"
                     old = dict(source.execute(sql, [code, start]).fetchall())
                     new = dict(con.execute(sql, [code, start]).fetchall())
-                    check_tail(old, new)
+                    try:
+                        check_tail(old, new)
+                    except ValueError as exc:
+                        if (
+                            loader
+                            or table != "etf_price"
+                            or max(old) not in new
+                            or len(repaired) >= 7
+                        ):
+                            raise ValueError(f"{code}: {exc}") from exc
+                        print("Restatement", code, old[last], new[last], flush=True)
+                        repaired.append(rebuild_adjusted(con, source, code))
+                        new = dict(con.execute(sql, [code, start]).fetchall())
+                        check_tail({last: new[last]}, new)
+                        if con.execute(
+                            "SELECT count(*) FROM etf_price WHERE symbol=? AND (close_adj IS NULL OR close_adj<=0 OR NOT isfinite(close_adj))",
+                            [code],
+                        ).fetchone()[0]:
+                            raise ValueError(f"{code} 异常复权价格")
                     if max(new) > date.today():
                         raise ValueError("未来日期")
                     if table == "etf_price":
@@ -138,9 +220,14 @@ def refresh(src, target, loader=None):
                                 "UPDATE etf_meta SET list_date=? WHERE symbol=?",
                                 [listing[0], code],
                             )
+                    elif (
+                        not code.startswith("hk") and (date.today() - max(new)).days > 7
+                    ):
+                        raise ValueError(f"{code} 指数已过期")
                 if len(ends) != 1 or (date.today() - max(ends)).days > 7:
                     raise ValueError("ETF 尾日不一致或已过期")
         stage.replace(target)
+        return repaired
 
 
 def main():
@@ -158,7 +245,18 @@ def main():
     while True:
         try:
             if args.update:
-                refresh(repo.DEFAULT_DB_PATH, target)
+                repairs = refresh(repo.DEFAULT_DB_PATH, target)
+                if repairs:
+                    with (root / "restatements.jsonl").open(
+                        "a", encoding="utf8"
+                    ) as file:
+                        file.write(
+                            json.dumps(
+                                dict(day=str(date.today()), repairs=repairs),
+                                ensure_ascii=False,
+                            )
+                            + "\n"
+                        )
             base = target if target.exists() else repo.DEFAULT_DB_PATH
             with closing(repo.connect(base, read_only=True)) as con:
                 records = tracker(args.tracker, con) if args.tracker else []
@@ -182,6 +280,14 @@ def main():
                 flush=True,
             )
         except Exception as exc:
+            with (root / "failures.jsonl").open("a", encoding="utf8") as log:
+                log.write(
+                    json.dumps(
+                        dict(day=str(date.today()), error=str(exc)[:800]),
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
             if not args.watch_hours:
                 raise
             print("Refresh failed:", type(exc).__name__, flush=True)
