@@ -1,10 +1,20 @@
 # ETF Portfolio Lab · ETF 组合实验室
 
-用同一套 Python 引擎探索 ETF 的历史收益、风险来源与定投表现。静态报告可离线查看，本地应用支持调整权重、再平衡规则和投入计划。
+**v0.2 浏览器工作台**支持 14 只 ETF、6 个基准和最多 4 组同期回测。打开下载目录中的 [docs/lab.html](docs/lab.html) 即可使用，无需安装 Python 或注册。在线地址以 GitHub Pages 实际部署版本为准。
 
-[在线报告](https://testiphi.github.io/etf-portfolio-lab/) · [离线入口](docs/index.html) · [计算与架构](ARCHITECTURE.md) · [构建清单](docs/build-manifest.json)
+[示例报告](docs/index.html) · [在线站点](https://testiphi.github.io/etf-portfolio-lab/) · [架构](ARCHITECTURE.md) · [验收与性能](ACCEPTANCE-v0.2.md) · [构建清单](docs/build-manifest.json)
 
-![股债金组合的核心指标、净值、回撤与目标权重](assets/overview.png)
+![浏览器组合编辑与历史回测](assets/v02/editor.png)
+
+### 第一次使用
+
+1. 选择「新建」，输入基金名称、代码或类别，加入两只 ETF。也可以从示例报告的「资产配置」复制。
+2. 输入权重或拖动滑块。默认按比例分配剩余份额，锁定的持仓保持原值。关闭自动配平时，可用「归一化」修正总额。总权重未达到或超过 100% 时暂停计算。
+3. 选择时间和基准，确认实际区间。选「组合对比」添加其他组合。手机上点击「编辑」展开权重面板。
+
+组合保存在当前浏览器，最多 16 组。单页内可撤销或恢复最近 50 次编辑。「分享配置」只带代码、比例、策略、基准和日期参数。链接接收者能看到这些内容。预览不会覆盖本地组合。通过文件打开时，部分浏览器会限制存储，生成的公开链接需在对应版本上线后使用。
+
+[桌面对比](assets/v02/compare.png) · [手机编辑](assets/v02/phone.png) · [手机对比](assets/v02/phone-compare.png)
 
 ## 从一个问题开始
 
@@ -38,12 +48,12 @@
 | 路线 | 形态 | 运行方式 | 适用场景 |
 |---|---|---|---|
 | **A** | 静态交互报告站 | Python 引擎离线算出结果 → 生成自包含 Plotly HTML → GitHub Pages | 离线查看或分享 |
-| **B** | 浏览器内计算 | 同一份 `core/` 用 Pyodide 在浏览器里跑 | 永久零服务器但可交互重算（评估中） |
+| **B** | 浏览器内计算 | 原生 JS、Web Worker、Canvas | 在静态站自选权重并重算核心指标 |
 | **C** | 实算应用 | NiceGUI 单进程 + 计算/界面分离 + 进程池 + DuckDB | 本地调参重算 |
 
 路线 A 已上线：**<https://testiphi.github.io/etf-portfolio-lab/>**（源在 `docs/`，推送 `main` 后自动部署）。
 
-三条路线**共用同一个 `core/`**：这是本仓库最重要的设计约束。详见下方「架构契约」。
+示例报告与 NiceGUI 共用 Python 核心。浏览器引擎按相同口径独立实现，通过 Node 逐点对照。自定义结果不包含示例深度分析。
 
 ---
 
@@ -58,7 +68,7 @@ uv pip install --python .venv\Scripts\python.exe --require-hashes -r requirement
 uv pip install --python .venv\Scripts\python.exe --no-deps -e . `
   --index-url https://pypi.org/simple/
 
-# 2) 跑数值与渲染校验测试（数量以当次测试输出为准）
+# 2) 数值与渲染测试，跨语言对照需要 Node.js（验收用 v24）
 .venv\Scripts\python.exe -m pytest -q
 
 # 3) 采集数据到本地 DuckDB（生成 data/lab.duckdb，已 gitignore）
@@ -86,7 +96,7 @@ uv pip install --python .venv\Scripts\python.exe --no-deps -e . `
 前端故障路径测试使用 Node.js 内置测试运行器，无需 npm 安装依赖：
 
 ```powershell
-node --test tests/test_lab_runtime.cjs
+node --test tests/test_lab_runtime.cjs tests/test_browser_engine.cjs
 ```
 
 维护依赖声明后，在 Windows / Python 3.12 下重新生成锁定文件并运行测试。保留已有版本的命令如下；有意升级时移除 `--constraints requirements.lock`：
@@ -202,7 +212,7 @@ src/etf_lab/
       （四组各对应一个教学问题：股债金三分法、宽基+行业卫星、加入跨境、
       **科技、增强与全球化**——最后一组用来回答「指数增强ETF 的超额是真 alpha 还是额外风险」）
 - [x] C-1 NiceGUI 应用 + 进程池 + 缓存骨架（实测 `cpu_bound` 生效）
-- [x] B-1 Pyodide 可行性评估（结论见 [ARCHITECTURE.md](ARCHITECTURE.md) §5）
+- [x] B-1 浏览器组合编辑、共同区间回测与分享（见 [架构 §5](ARCHITECTURE.md)）
 - [x] M3 蒙特卡洛：四个模型并排 + 收敛诊断 + 1% 分位
 - [x] M4 期权 Greeks + 保护成本 + 历史波动率期限结构
 - [x] M5 RBSA 敞口矩阵 + 加入板块的边际影响
