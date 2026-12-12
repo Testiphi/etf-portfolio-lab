@@ -525,3 +525,23 @@
     gap: 1px 5px;
   }
 }
+
+@media (max-width: 1120px) {
+  #studio.comparing #stats::before,
+  #studio.comparing .lower > div:last-child h2::after {
+    content: "左右滑动查看更多";
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: normal;
+  }
+  #studio.comparing #stats { display: block; }
+  #studio.comparing .lower > div:last-child h2::after { display: inline; margin-left: 10px; }
+}
+#studio #allocation { overflow-x: auto; }
+#studio #allocation :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  min-width: 90px;
+}

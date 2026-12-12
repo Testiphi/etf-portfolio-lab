@@ -96,6 +96,7 @@ const Charts = (() => {
       true,
     );
     const max = Math.max(0.01, ...pts.map((r) => r.vol)) * 1.1;
+    c.fillStyle = '#a1b4cc';
     c.textAlign = 'left';
     c.fillText('年化收益', 4, 15);
     c.textAlign = 'center';
